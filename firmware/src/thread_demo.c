@@ -13,9 +13,11 @@
 #include <zephyr/sys/atomic.h>
 #include <zephyr/sys/printk.h>
 
+#include "moisture.h"
+
 #define DEMO_PORT 4242
 #define DEMO_INTERVAL_MS 6000
-#define DEMO_PAYLOAD_SIZE 80
+#define DEMO_PAYLOAD_SIZE 160
 
 struct received_message {
     otIp6Address peer;
@@ -97,7 +99,7 @@ int thread_demo_init(void)
 }
 
 /* Caller holds OpenThread's mutex. Success means queued, not delivered. */
-static otError send_message(void)
+static otError send_message(int64_t moisture_elapsed [MOISTURE_SAMPLE_COUNT])
 {
     char payload[DEMO_PAYLOAD_SIZE];
     otMessageInfo info = {
@@ -111,8 +113,18 @@ static otError send_message(void)
     if (message == NULL) {
         return OT_ERROR_NO_BUFS;
     }
-    int length = snprintk(payload, sizeof(payload), "%s seq=%" PRIu32 " hello",
-                         node_id, ++sequence);
+
+    int length = snprintk(payload, sizeof(payload),
+                         "%s seq=%" PRIu32
+                         " us=%" PRId64 ",%" PRId64 ",%" PRId64 ",%" PRId64 ",%" PRId64,
+                         node_id, ++sequence,
+                         moisture_elapsed[0], moisture_elapsed[1], moisture_elapsed[2],
+                         moisture_elapsed[3], moisture_elapsed[4]);
+
+    if (length < 0 || (size_t)length >= sizeof(payload)) {
+        otMessageFree(message);
+        return OT_ERROR_NO_BUFS;
+    }
 
     error = otMessageAppend(message, payload, length);
     if (error == OT_ERROR_NONE) {
@@ -124,7 +136,7 @@ static otError send_message(void)
     return error;
 }
 
-void thread_demo_poll(bool terminal_open)
+void thread_demo_poll(bool terminal_open, int64_t moisture_elapsed [MOISTURE_SAMPLE_COUNT])
 {
     struct received_message received;
     otIp6Address local_address;
@@ -142,7 +154,7 @@ void thread_demo_poll(bool terminal_open)
 
     if (attached && now >= next_send) {
         attempted_send = true;
-        send_error = send_message();
+        send_error = send_message(moisture_elapsed);
         next_send = now + DEMO_INTERVAL_MS;
     }
     openthread_mutex_unlock();
@@ -154,6 +166,12 @@ void thread_demo_poll(bool terminal_open)
             ++transmit_errors;
         }
         if (terminal_open) {
+            printk(" Moisture Samples: ");
+            for (int i = 0; i < MOISTURE_SAMPLE_COUNT; ++i) {
+                printk("%" PRId64 "%s", moisture_elapsed[i],
+                       i < MOISTURE_SAMPLE_COUNT - 1 ? ", " : "");
+            }
+            printk("\n");
             printk("Thread TX seq=%" PRIu32 " %s (error=%d)\n", sequence,
                    send_error == OT_ERROR_NONE ? "queued" : "failed", send_error);
         }

@@ -15,6 +15,7 @@ BUILD_ASSERT(DT_NODE_HAS_COMPAT(DT_CHOSEN(zephyr_console), zephyr_cdc_acm_uart),
              "This application requires a USB CDC ACM console");
 
 static const struct gpio_dt_spec led = GPIO_DT_SPEC_GET(DT_ALIAS(led0), gpios);
+struct moisture_samples moisture_data;
 
 int main(void)
 {
@@ -57,13 +58,20 @@ int main(void)
                        err < 0 ? "GPIO error" : "heartbeat running");
             }
         }
-        
+
+        if (ticks % 6U == 0U) {
+            int result = ping_moisture_sensor(&moisture_data);
+            if (result < 0) {
+                printk("Moisture sensor ping failed: %d\n", result);
+            }
+        }
+
         if (thread_error == 0) {
-            thread_demo_poll(terminal_open);
+            thread_demo_poll(terminal_open, moisture_data.elapsed_us);
         }
         terminal_was_open = terminal_open;
         ++ticks;
-        k_sleep(K_MSEC(2000));
+        k_sleep(K_MSEC(1000));
     }
 }
 
