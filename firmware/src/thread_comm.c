@@ -1,5 +1,6 @@
 #include "thread_comm.h"
 #include "moisture.h"
+#include "thread_protocol.h"
 
 #include <errno.h>
 #include <inttypes.h>
@@ -7,7 +8,7 @@
 #include <openthread.h>
 #include <openthread/ip6.h>
 #include <openthread/link.h>
-#include <openthread/srp_client.h>
+
 #include <openthread/thread.h>
 #include <openthread/udp.h>
 #include <zephyr/kernel.h>
@@ -40,17 +41,8 @@ K_MSGQ_DEFINE(sample_results, sizeof(struct sample_result), 1, 4);
 static otInstance *instance;
 static otUdpSocket socket;
 static char node_id[17];
-static char host_name[24];
-static const otDnsTxtEntry service_txt[] = {
-    { .mKey = "version", .mValue = (const uint8_t *)"1", .mValueLength = 1 },
-};
-static otSrpClientService service = {
-    .mName = "_moisture._udp",
-    .mInstanceName = host_name,
-    .mPort = COMM_PORT,
-    .mTxtEntries = service_txt,
-    .mNumTxtEntries = 1,
-};
+static otIp6Address discovery_address;
+static int64_t next_discovery;
 static atomic_t dropped_count;
 /* Session state belongs exclusively to the caller of thread_comm_poll(). */
 static bool active;
@@ -129,33 +121,6 @@ static otError send_text(const otSockAddr *destination, const char *text)
     return error;
 }
 
-/* Strict decimal parser: rejects overflow, signs and trailing garbage. */
-static bool read_number(const char **cursor, const char *prefix, uint32_t *value)
-{
-    const char *p = *cursor;
-    uint32_t number = 0;
-    size_t length = strlen(prefix);
-
-    if (strncmp(p, prefix, length) != 0) {
-        return false;
-    }
-    p += length;
-    if (*p < '0' || *p > '9') {
-        return false;
-    }
-    do {
-        uint32_t digit = (uint32_t)(*p - '0');
-        if (number > (UINT32_MAX - digit) / 10U) {
-            return false;
-        }
-        number = number * 10U + digit;
-        ++p;
-    } while (*p >= '0' && *p <= '9');
-    *cursor = p;
-    *value = number;
-    return true;
-}
-
 static bool same_peer(const otSockAddr *other)
 {
     return peer.mPort == other->mPort &&
@@ -226,23 +191,14 @@ int thread_comm_init(void)
     for (size_t i = 0; i < sizeof(address->m8); ++i) {
         snprintk(&node_id[i * 2], 3, "%02x", address->m8[i]);
     }
-    snprintk(host_name, sizeof(host_name), "moist-%s", node_id);
-    error = otUdpOpen(instance, &socket, receive_message, NULL);
+    error = otIp6AddressFromString("ff03::1", &discovery_address);
     if (error == OT_ERROR_NONE) {
-        error = otUdpBind(instance, &socket, &local, OT_NETIF_THREAD_INTERNAL);
+        error = otUdpOpen(instance, &socket, receive_message, NULL);
         if (error == OT_ERROR_NONE) {
-            error = otSrpClientSetHostName(instance, host_name);
-        }
-        if (error == OT_ERROR_NONE) {
-            error = otSrpClientEnableAutoHostAddress(instance);
-        }
-        if (error == OT_ERROR_NONE) {
-            error = otSrpClientAddService(instance, &service);
-        }
-        if (error == OT_ERROR_NONE) {
-            otSrpClientEnableAutoStartMode(instance, NULL, NULL);
-        } else {
-            (void)otUdpClose(instance, &socket);
+            error = otUdpBind(instance, &socket, &local, OT_NETIF_THREAD_INTERNAL);
+            if (error != OT_ERROR_NONE) {
+                (void)otUdpClose(instance, &socket);
+            }
         }
     }
     openthread_mutex_unlock();
@@ -257,11 +213,11 @@ void thread_comm_poll(bool terminal_open)
     bool attempted_send = false;
     otError send_error = OT_ERROR_NONE;
     otDeviceRole role;
-    otSrpClientItemState srp_state;
+
 
     openthread_mutex_lock();
     role = otThreadGetDeviceRole(instance);
-    srp_state = service.mState;
+
     bool attached = role == OT_DEVICE_ROLE_CHILD;
     if (!attached || (active && now - last_contact >= SESSION_TIMEOUT_MS)) {
         active = false;
@@ -271,6 +227,17 @@ void thread_comm_poll(bool terminal_open)
         if (attached) {
             handle_message(&received, now);
         }
+    }
+    /* Discovery stays inside the Thread mesh; no Pi, SRP or fixed receiver IP. */
+    if (attached && !active && now >= next_discovery) {
+        otSockAddr destination = {
+            .mAddress = discovery_address,
+            .mPort = COMM_PORT,
+        };
+        char text[64];
+        snprintk(text, sizeof(text), "DISCOVER version=1 node=%s", node_id);
+        (void)send_text(&destination, text);
+        next_discovery = now + RETRY_MS;
     }
     openthread_mutex_unlock();
 
@@ -324,10 +291,9 @@ void thread_comm_poll(bool terminal_open)
                sequence, attempts, send_error);
     }
     if (terminal_open && (!terminal_was_open || now >= next_status)) {
-        printk("Thread node=%s role=%s state=%s SRP=%s host=%s dropped=%ld\n",
+        printk("Thread sender=%s role=%s state=%s dropped=%ld\n",
                node_id, otThreadDeviceRoleToString(role),
                active ? "SESSION_ACTIVE" : (attached ? "AVAILABLE" : "ATTACHING"),
-               otSrpClientItemStateToString(srp_state), host_name,
                (long)atomic_get(&dropped_count));
         next_status = now + 10000;
     }

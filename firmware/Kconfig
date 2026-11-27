@@ -1,0 +1,15 @@
+mainmenu "Moist Node"
+
+choice SENSOR_ROLE
+    prompt "Sensor application role"
+    default SENSOR_SENDER
+
+config SENSOR_SENDER
+    bool "Measure and send raw sensor batches"
+
+config SENSOR_RECEIVER
+    bool "Receive and acknowledge sensor batches"
+
+endchoice
+
+source "Kconfig.zephyr"

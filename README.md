@@ -2,9 +2,9 @@
 
 Zephyr starter firmware for a Pro Micro / SuperMini nRF52840 clone with an
 existing UF2 bootloader. It blinks the onboard LED, prints status over USB, and
-joins an OpenThread network as an always-awake child. A Raspberry Pi application
-discovers the sensor and opens a session to receive five raw charge times every
-five minutes. The Pi needs OTBR and separate RCP radio firmware. BLE is not enabled.
+runs as either a sensor sender or a sensor receiver, selected during the build. It
+uses direct Thread discovery and a handshake to deliver five raw charge times every
+five minutes. This experimental branch does not require a Pi or OTBR. BLE is not enabled.
 
 ## How the tools fit together
 
@@ -54,18 +54,19 @@ Only build-related Python packages are installed by default. The optional
 Run these from the project folder:
 
 ```powershell
-# Incremental build: use this normally.
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build.ps1
+# Build each role into its own output directory. Sender is the default.
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build.ps1 -Role Sender
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build.ps1 -Role Receiver
 
 # Delete the old build and rebuild from scratch.
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-clean.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-clean.ps1 -Role Sender
 
 # Delete build outputs without rebuilding.
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\clean.ps1
 ```
 
-Output: **`build/zephyr/zephyr.uf2`**.
-Cleaning removes only `build/`; downloaded tools and dependencies are kept.
+Outputs: **`build/sender/zephyr/zephyr.uf2`** and **`build/receiver/zephyr/zephyr.uf2`**.
+Cleaning (including build-clean or -Pristine) removes all of `build/`, including both role outputs; downloaded dependencies and tools are kept.
 Use clean-build when changing board/configuration or investigating stale build
 results. Ordinary source edits only need the incremental build.
 
@@ -81,12 +82,12 @@ A crash releases the operation lock automatically; the presence of the
 4. Replace `F:` below with that drive letter:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\flash.ps1 -Drive F:
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\flash.ps1 -Drive F: -Role Receiver
 ```
 
 The helper copies the application UF2 to the drive. The board should reboot,
 the drive should disappear, and the LED should blink. The existing bootloader
-is preserved. Alternatively, drag `build/zephyr/zephyr.uf2` onto the drive.
+is preserved. Use `-Role Sender` for the sensor board. Alternatively, drag the corresponding role UF2 onto the drive.
 
 ## Read USB serial output
 
@@ -140,111 +141,117 @@ If winget is unavailable, install Microsoft App Installer or manually install
 the host tools listed above. CMake must be 3.28+, Ninja 1.10+, and dtc 1.4.6+.
 Python 3.9 can remain installed alongside the project's Python 3.12.
 
-## Sensor child and Raspberry Pi communication
+## Sender/receiver experiment on sensor_node
 
-The sensor firmware is an always-awake Minimal Thread Device (MTD). It requires
-an existing parent router, such as OTBR. It cannot form a network alone or act
-as a parent for another sensor. The former two-identical-board hello demo has
-been replaced; the Pi's USB radio needs separate RCP firmware.
+This branch uses one codebase with mutually exclusive build roles. The Pi/SRP
+child-node implementation is preserved on `nrf_moisture_node` at commit `28c139e`.
+`master` is unchanged. There is no separate repository or receiver branch.
 
-Application code:
+| Role | Thread device | Compiled sources | Behaviour |
+| --- | --- | --- | --- |
+| Sender | Always-awake MTD child | `thread_comm.c`, `moisture.c` | Discover receiver, handshake, collect and send five raw times. |
+| Receiver | FTD, router/leader capable | `thread_receiver.c` | Form/join the network, open sessions, acknowledge and print readings. No sensor worker or GPIO initialization. |
 
-| File | Purpose |
-| --- | --- |
-| `firmware/src/thread_comm.c/.h` | SRP registration, UDP session, sensor worker, acknowledgements and retries. |
-| `firmware/src/moisture.c/.h` | Existing five-sample raw measurement API, unchanged. |
-| `firmware/src/main.c` | LED/USB loop and regular communication polling. |
-| `firmware/prj.conf` | Always-awake child, SRP client, SLAAC and lab network settings. |
+`firmware/Kconfig` defines a role choice: `CONFIG_SENSOR_SENDER` or
+`CONFIG_SENSOR_RECEIVER`. `sender.conf` and `receiver.conf` select that choice
+and the corresponding Thread device type. `prj.conf` provides shared network
+credentials. CMake compiles only the role-specific implementation. Both expose
+`thread_comm_init()` and `thread_comm_poll()` to the common main loop.
 
-### Network provisioning and discovery
+### Build and flash (run these yourself)
 
-The node still uses the preconfigured lab network and RAM-only Thread settings
-in `prj.conf`. OTBR must use the same complete active operational dataset,
-including network key, channel, PAN IDs and mesh-local prefix. Matching only the
-network name is insufficient. Dataset provisioning/commissioning and persistent
-storage are not implemented in this change. Before testing, provision or align
-the actual active datasets on both sides; do not form an unrelated OTBR network.
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build.ps1 -Role Receiver
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build.ps1 -Role Sender
 
-Once attached, the node automatically locates an SRP server and registers:
-
-- Host/instance: `moist-<16 hexadecimal node ID>`.
-- Service: `_moisture._udp`, UDP port `4242`.
-- TXT: `version=1`.
-- Addresses: automatically selected by OpenThread, including an OMR address
-  when OTBR advertises a suitable prefix.
-
-OTBR needs its SRP server and advertising proxy enabled. The Pi receiver browses
-`_moisture._udp.local.` through DNS-SD/mDNS and resolves the advertised IPv6
-address and port. Thread attachment alone does not confirm SRP registration.
-This repository does not yet include the Pi discovery/receiver application or
-RCP project. Discovery and the application session are separate from Thread
-network attachment.
-
-### Application protocol, version 1
-
-All packets are ASCII UDP datagrams without a terminating NUL or newline.
-Fields must be in the exact order shown, with one space between fields.
-Decimal fields are unsigned 32-bit integers except `status` and the five signed
-microsecond values. Version 1 accepts only `interval_ms=300000`.
-
-The Pi binds one UDP socket and retains that same source address/port:
-
-```text
-Pi -> sensor: OPEN version=1 request=42 interval_ms=300000
-sensor -> Pi: OPEN_ACK version=1 request=42 session=123 interval_ms=300000 node=0123456789abcdef
-sensor -> Pi: DATA version=1 node=0123456789abcdef session=123 seq=1 status=0 us=51,52,50,51,53
-Pi -> sensor: DATA_ACK session=123 seq=1
+# Put each board into its UF2 bootloader; substitute the correct drive letter.
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\flash.ps1 -Drive F: -Role Receiver
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\flash.ps1 -Drive G: -Role Sender
 ```
 
-The session ID is generated by the sensor. `status=0` means all measurements
-succeeded; a negative status indicates a sensor error and individual failed
-samples are `-1`. There is no averaging, percentage conversion or calibration.
-No periodic data is sent until the Pi opens a session. Data is unicast to the
-address and port that sent OPEN; there is no multicast telemetry.
+Outputs and CMake caches are separated under `build/receiver` and `build/sender`.
+The flash wrapper requires an explicit role to select the intended image. No
+build was run when implementing this change. `build-clean.ps1 -Role Receiver`
+clears both output directories and rebuilds only Receiver. Normal incremental
+builds preserve the other role's output.
 
-Receiver requirements:
+For direct west use, select a separate directory and configuration:
 
-1. Retry OPEN with the same request ID if OPEN_ACK is lost. An identical OPEN
-   from the same endpoint resends OPEN_ACK without resetting the sample schedule.
-2. After OPEN_ACK, accept only that sensor/session and acknowledge each DATA.
-3. Deduplicate by node/session/sequence. Acknowledge duplicate DATA too, without
-   recording it as a new measurement.
-4. To start a fresh session from the same endpoint, use a different request ID.
-   Another endpoint receives `ERROR busy` until the current session expires.
-5. If the sensor reboots or stops responding, rediscover and repeat OPEN.
+```powershell
+.\.venv\Scripts\python.exe -m west build -b promicro_nrf52840/nrf52840/uf2 -d build/sender firmware -- -DEXTRA_CONF_FILE=sender.conf
+.\.venv\Scripts\python.exe -m west build -b promicro_nrf52840/nrf52840/uf2 -d build/receiver firmware -- -DEXTRA_CONF_FILE=receiver.conf
+```
 
-Session IDs correlate messages; they are not credentials. There is no
-application authentication/encryption in this prototype. Thread's standard
-network security and SRP's normal registration mechanisms remain enabled.
-Authenticated application transport and production commissioning are future work.
+Start one receiver first, then one or more senders. A receiver alone can become
+leader. A sender cannot form a network alone; it must attach to a parent. Both
+roles use the same lab network settings from `prj.conf` and RAM-only Thread
+settings. This is a demonstration network using a public test key, without
+application authentication or encryption. Thread's standard network security
+remains enabled. There is no calibration, percentage conversion or averaging.
 
-### Timing and recovery
+### Discovery and packet exchange
 
-A dedicated Zephyr thread waits for measurement requests. The first batch is
-requested immediately after a valid OPEN. Subsequent batches are scheduled at
-five-minute uptime deadlines, with about one-second polling granularity. Each
-batch contains five consecutive measurements, retaining the existing 20 ms
-discharge and 10 microsecond release delay for each sample. No extra five-minute
-wait is inserted between the five samples.
+No static receiver address, SRP service or Raspberry Pi is needed. While
+attached without a session, each sender multicasts DISCOVER within the Thread
+mesh (`ff03::1`, UDP 4242), at most once every five seconds. The receiver replies
+to the sender's IPv6 address/port with OPEN. All subsequent traffic is unicast.
 
-The sensor worker sleeps between requests. Communication polling, USB and
-OpenThread continue while the worker measures. Sensor measurement never runs
-under the OpenThread mutex. The radio remains awake; this is not a low-power
-sleepy-device implementation.
+```text
+sender -> multicast: DISCOVER version=1 node=0123456789abcdef
+receiver -> sender:  OPEN version=1 request=42 interval_ms=300000
+sender -> receiver:  OPEN_ACK version=1 request=42 session=123 interval_ms=300000 node=0123456789abcdef
+sender -> receiver:  DATA version=1 node=0123456789abcdef session=123 seq=1 status=0 us=51,52,50,51,53
+receiver -> sender:  DATA_ACK session=123 seq=1
+```
 
-Each DATA has at most three send attempts, five seconds apart, including local
-send failures. Retries resend the exact same payload/sequence without another
-measurement. After the final acknowledgement wait, an unacknowledged batch is
-dropped; the next scheduled batch is still attempted. A valid OPEN or matching
-pending DATA_ACK refreshes a 15-minute session timeout. Expiry or Thread detach
-clears the session, requiring OPEN again. In-flight results from an old session
-are discarded. Readings and sessions are not retained across reboot.
+Packets are ASCII, without a terminating NUL or newline. Fields must use the
+exact order shown. The sender's random session ID correlates packets; it does
+not authenticate the receiver. Identical OPEN retries do not restart sampling.
+The receiver recovers a missing OPEN_ACK by repeating the same OPEN request.
+It tracks up to eight senders, validates the node/session/endpoint, acknowledges
+duplicate DATA packets, and prints each accepted sequence only once:
 
-The USB status displays ATTACHING, AVAILABLE or SESSION_ACTIVE. AVAILABLE means
-a Thread parent is attached, not that discovery registration has completed.
-Sampling and communication do not depend on an open USB terminal.
+```text
+Thread RX DATA version=1 node=0123456789abcdef session=123 seq=1 status=0 us=51,52,50,51,53
+```
 
-No build or radio/Pi integration test has been performed for this change. Build
-using the existing user-run workflow, then verify attachment, discovery,
-OPEN/OPEN_ACK, the first batch, acknowledgements, five-minute timing, retries and
-recovery after restarting either side.
+USB printing does not control receiving or acknowledgements. Packets received
+while no terminal is open are acknowledged but not saved for later display.
+The receiver does not measure moisture or periodically send its own readings.
+Use one receiver in this experiment; competing receivers are not coordinated.
+
+### Sampling and recovery
+
+Each sender collects the first batch after OPEN, then every five minutes using
+uptime deadlines. A separate Zephyr worker collects five consecutive charge
+measurements without holding the OpenThread mutex. Existing pins are preserved:
+SENSE P0.22, CHARGE P0.20, DISCHARGE P0.24. Each measurement retains its existing
+discharge/charge sequence and timeout. Failed samples are `-1` and a negative
+`status` indicates an error; valid samples in that batch are retained.
+
+Each batch has three total send attempts, five seconds apart, using the same
+payload and sequence. After the last ACK wait it is dropped, and the next
+scheduled batch is still attempted. A matching ACK refreshes the sender's
+15-minute session timeout. Detach or timeout clears the session and restarts
+discovery. Receiver entries expire after 16 minutes without valid traffic.
+A receiver reboot that changes its IPv6 endpoint may require waiting for the
+old sender session to expire. Neither readings nor sessions persist over reboot.
+The radio stays awake; sleeping the worker is not sleepy-end-device operation.
+
+Verify on hardware: receiver becomes leader, sender becomes child, OPEN/ACK
+completes, five values appear, later batches follow five-minute deadlines, and
+duplicate/retry and power-cycle recovery work. No build or radio test has yet
+validated this experiment.
+
+### Return to the previous implementation
+
+After committing experimental changes, use:
+
+```powershell
+git switch nrf_moisture_node
+```
+
+That restores the Pi/SRP implementation and its original scripts. `master` is
+also available, but it predates this saved baseline and was not merged or pushed
+as part of this experiment. Generated build directories are not versioned;
+reconfigure/clean as needed when changing branches.
