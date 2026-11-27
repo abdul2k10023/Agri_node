@@ -8,14 +8,12 @@
 #include <zephyr/sys/util.h>
 #include <zephyr/version.h>
 
-#include "thread_demo.h"
-#include "moisture.h"
+#include "thread_comm.h"
 
 BUILD_ASSERT(DT_NODE_HAS_COMPAT(DT_CHOSEN(zephyr_console), zephyr_cdc_acm_uart),
              "This application requires a USB CDC ACM console");
 
 static const struct gpio_dt_spec led = GPIO_DT_SPEC_GET(DT_ALIAS(led0), gpios);
-struct moisture_samples moisture_data;
 
 int main(void)
 {
@@ -35,7 +33,7 @@ int main(void)
         return err;
     }
 
-    int thread_error = thread_demo_init();
+    int thread_error = thread_comm_init();
 
     for (;;) {
         uint32_t dtr = 0;
@@ -48,9 +46,9 @@ int main(void)
                 printk("\nMoist Node: Zephyr %s\n", KERNEL_VERSION_STRING);
                 printk("Board: %s | UF2 application | USB console ready\n",
                        CONFIG_BOARD_TARGET);
-                printk("Thread demo: same firmware on both boards; UDP port 4242\n");
+                printk("Thread child: _moisture._udp port 4242; waiting for OPEN\n");
                 if (thread_error != 0) {
-                    printk("Thread demo initialization failed: %d\n", thread_error);
+                    printk("Thread communication initialization failed: %d\n", thread_error);
                 }
             }
             if (ticks % 4U == 0U || !terminal_was_open) {
@@ -59,15 +57,8 @@ int main(void)
             }
         }
 
-        if (ticks % 6U == 0U) {
-            int result = ping_moisture_sensor(&moisture_data);
-            if (result < 0) {
-                printk("Moisture sensor ping failed: %d\n", result);
-            }
-        }
-
         if (thread_error == 0) {
-            thread_demo_poll(terminal_open, moisture_data.elapsed_us);
+            thread_comm_poll(terminal_open);
         }
         terminal_was_open = terminal_open;
         ++ticks;

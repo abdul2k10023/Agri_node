@@ -2,8 +2,9 @@
 
 Zephyr starter firmware for a Pro Micro / SuperMini nRF52840 clone with an
 existing UF2 bootloader. It blinks the onboard LED, prints status over USB, and
-automatically exchanges small UDP messages with another board over OpenThread.
-Flash the same firmware to both boards. BLE is not enabled.
+joins an OpenThread network as an always-awake child. A Raspberry Pi application
+discovers the sensor and opens a session to receive five raw charge times every
+five minutes. The Pi needs OTBR and separate RCP radio firmware. BLE is not enabled.
 
 ## How the tools fit together
 
@@ -139,62 +140,111 @@ If winget is unavailable, install Microsoft App Installer or manually install
 the host tools listed above. CMake must be 3.28+, Ninja 1.10+, and dtc 1.4.6+.
 Python 3.9 can remain installed alongside the project's Python 3.12.
 
-## Two-board OpenThread demo
+## Sensor child and Raspberry Pi communication
 
-1. Run `scripts\build.ps1` once, using the command above.
-2. Put the first board in its UF2 bootloader and flash it using its drive letter.
-3. Repeat for the second board using the **same** `build/zephyr/zephyr.uf2`.
-4. Power both boards and keep them nearby for the first test. Either board can
-   run from USB power without a PC or monitor attached.
-5. Open one serial monitor per board, using their different COM ports. Allow
-   roughly a minute for network attachment/election; independently started
-   partitions can take longer to merge.
+The sensor firmware is an always-awake Minimal Thread Device (MTD). It requires
+an existing parent router, such as OTBR. It cannot form a network alone or act
+as a parent for another sensor. The former two-identical-board hello demo has
+been replaced; the Pi's USB radio needs separate RCP firmware.
 
-Both boards automatically form/join the `MoistNodeDemo` Thread network. The
-network uses channel 15, PAN ID 4660 (0x1234), and the shared extended PAN ID and
-key in `firmware/prj.conf`. These are public **lab-demo credentials**; choose
-your own network/key before using the application outside this test.
+Application code:
 
-The demo sends `NODE_ID seq=NUMBER hello` approximately every six seconds once
-attached. UDP destination `ff03::1`, port **4242**, reaches nodes in the Thread
-network, including the other board. This is a multicast demonstration; more
-boards with the same settings would receive the messages too. No border router,
-Wi-Fi, BLE, phone, or interactive terminal command is needed.
+| File | Purpose |
+| --- | --- |
+| `firmware/src/thread_comm.c/.h` | SRP registration, UDP session, sensor worker, acknowledgements and retries. |
+| `firmware/src/moisture.c/.h` | Existing five-sample raw measurement API, unchanged. |
+| `firmware/src/main.c` | LED/USB loop and regular communication polling. |
+| `firmware/prj.conf` | Always-awake child, SRP client, SLAAC and lab network settings. |
 
-Example output (IDs and IPv6 addresses vary):
+### Network provisioning and discovery
+
+The node still uses the preconfigured lab network and RAM-only Thread settings
+in `prj.conf`. OTBR must use the same complete active operational dataset,
+including network key, channel, PAN IDs and mesh-local prefix. Matching only the
+network name is insufficient. Dataset provisioning/commissioning and persistent
+storage are not implemented in this change. Before testing, provision or align
+the actual active datasets on both sides; do not form an unrelated OTBR network.
+
+Once attached, the node automatically locates an SRP server and registers:
+
+- Host/instance: `moist-<16 hexadecimal node ID>`.
+- Service: `_moisture._udp`, UDP port `4242`.
+- TXT: `version=1`.
+- Addresses: automatically selected by OpenThread, including an OMR address
+  when OTBR advertises a suitable prefix.
+
+OTBR needs its SRP server and advertising proxy enabled. The Pi receiver browses
+`_moisture._udp.local.` through DNS-SD/mDNS and resolves the advertised IPv6
+address and port. Thread attachment alone does not confirm SRP registration.
+This repository does not yet include the Pi discovery/receiver application or
+RCP project. Discovery and the application session are separate from Thread
+network attachment.
+
+### Application protocol, version 1
+
+All packets are ASCII UDP datagrams without a terminating NUL or newline.
+Fields must be in the exact order shown, with one space between fields.
+Decimal fields are unsigned 32-bit integers except `status` and the five signed
+microsecond values. Version 1 accepts only `interval_ms=300000`.
+
+The Pi binds one UDP socket and retains that same source address/port:
 
 ```text
-Thread node=0123456789abcdef role=leader address=fd...:...
-Thread TX seq=1 queued (error=0)
-Thread RX from fd...:...: fedcba9876543210 seq=1 hello
-Thread totals: TX=3 RX=2 errors=0 dropped=0
+Pi -> sensor: OPEN version=1 request=42 interval_ms=300000
+sensor -> Pi: OPEN_ACK version=1 request=42 session=123 interval_ms=300000 node=0123456789abcdef
+sensor -> Pi: DATA version=1 node=0123456789abcdef session=123 seq=1 status=0 us=51,52,50,51,53
+Pi -> sensor: DATA_ACK session=123 seq=1
 ```
 
-`leader`, `router`, and `child` are attached roles. A single powered board can
-become leader and queue sends even when no peer is present. **RX messages from
-the other node, or increasing RX counters on both boards, demonstrate actual
-communication.** `TX queued` alone does not prove delivery. UDP has no
-application acknowledgement or guaranteed delivery in this basic demo.
+The session ID is generated by the sensor. `status=0` means all measurements
+succeeded; a negative status indicates a sensor error and individual failed
+samples are `-1`. There is no averaging, percentage conversion or calibration.
+No periodic data is sent until the Pi opens a session. Data is unicast to the
+address and port that sent OPEN; there is no multicast telemetry.
 
-If a monitor is closed, messages still exchange and counters still increase;
-individual packet logs are not saved for replay. On reopening, the latest totals
-are displayed. The application copies received data into a small queue, keeping
-USB printing outside the OpenThread callback.
+Receiver requirements:
 
-Thread settings are held in RAM for this demo. After reboot each board uses the
-configuration in `prj.conf` again. This deliberately avoids stale saved datasets
-when experimenting; persistent provisioning and border-router integration are
-future additions.
+1. Retry OPEN with the same request ID if OPEN_ACK is lost. An identical OPEN
+   from the same endpoint resends OPEN_ACK without resetting the sample schedule.
+2. After OPEN_ACK, accept only that sensor/session and acknowledge each DATA.
+3. Deduplicate by node/session/sequence. Acknowledge duplicate DATA too, without
+   recording it as a new measurement.
+4. To start a fresh session from the same endpoint, use a different request ID.
+   Another endpoint receives `ERROR busy` until the current session expires.
+5. If the sensor reboots or stops responding, rediscover and repeat OPEN.
 
-If RX remains zero: confirm both boards run this same image, compare their
-network settings, check that both reach an attached role, and try rebooting them
-together nearby. `detached` while searching is normal; a board remaining
-`disabled` or reporting initialization failure needs investigation. Check the
-`errors` and `dropped` counters for send failures or receive-queue overflow.
+Session IDs correlate messages; they are not credentials. There is no
+application authentication/encryption in this prototype. Thread's standard
+network security and SRP's normal registration mechanisms remain enabled.
+Authenticated application transport and production commissioning are future work.
 
-The application logic is in `firmware/src/thread_demo.c`; `main.c` retains the
-LED/USB loop. A border router will be needed later to communicate with an
-external IP network, but not for this two-board test.
+### Timing and recovery
 
-References: [board documentation](https://docs.zephyrproject.org/latest/boards/others/promicro_nrf52840/doc/index.html),
-[Zephyr getting started](https://docs.zephyrproject.org/latest/develop/getting_started/index.html).
+A dedicated Zephyr thread waits for measurement requests. The first batch is
+requested immediately after a valid OPEN. Subsequent batches are scheduled at
+five-minute uptime deadlines, with about one-second polling granularity. Each
+batch contains five consecutive measurements, retaining the existing 20 ms
+discharge and 10 microsecond release delay for each sample. No extra five-minute
+wait is inserted between the five samples.
+
+The sensor worker sleeps between requests. Communication polling, USB and
+OpenThread continue while the worker measures. Sensor measurement never runs
+under the OpenThread mutex. The radio remains awake; this is not a low-power
+sleepy-device implementation.
+
+Each DATA has at most three send attempts, five seconds apart, including local
+send failures. Retries resend the exact same payload/sequence without another
+measurement. After the final acknowledgement wait, an unacknowledged batch is
+dropped; the next scheduled batch is still attempted. A valid OPEN or matching
+pending DATA_ACK refreshes a 15-minute session timeout. Expiry or Thread detach
+clears the session, requiring OPEN again. In-flight results from an old session
+are discarded. Readings and sessions are not retained across reboot.
+
+The USB status displays ATTACHING, AVAILABLE or SESSION_ACTIVE. AVAILABLE means
+a Thread parent is attached, not that discovery registration has completed.
+Sampling and communication do not depend on an open USB terminal.
+
+No build or radio/Pi integration test has been performed for this change. Build
+using the existing user-run workflow, then verify attachment, discovery,
+OPEN/OPEN_ACK, the first batch, acknowledgements, five-minute timing, retries and
+recovery after restarting either side.

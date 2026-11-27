@@ -6,8 +6,8 @@
 #include <zephyr/kernel.h>
 #include <zephyr/sys/printk.h>
 
-#define GPIO_SENSE       20
-#define GPIO_CHARGE      22
+#define GPIO_SENSE       22
+#define GPIO_CHARGE      20
 #define GPIO_DISCHARGE   24
 
 #define TIMEOUT_US    10000
