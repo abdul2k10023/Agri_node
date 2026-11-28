@@ -42,6 +42,11 @@ covers Pi UART enablement, Bluetooth/console changes and the OTBR URL. USB
 remains the default build transport; UART firmware still supports UF2 flashing
 through the factory USB bootloader.
 
+For a prebuilt Docker-based OTBR installation on the Pi, use
+`radio_rcp/pi-install-otbr.sh` on the Pi with sudo after configuring/rebooting
+UART. It configures the radio and uplink but does not create a Thread dataset.
+See the [OTBR installation guide](radio_rcp/README.md#install-prebuilt-otbr-on-the-pi).
+
 The project is based on Zephyr v4.4.0 and SDK 1.0.1. No builds or hardware tests
 have been run for this board configuration. Script syntax checks do not prove
 that the firmware compiles or communicates with OTBR.

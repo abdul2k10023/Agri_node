@@ -284,6 +284,41 @@ for PL011/Bluetooth routing and the
 [Spinel framing specification](https://github.com/openthread/spinel-spec/blob/master/core/appendix-framing.md)
 for transport/flow-control details.
 
-This project does not install OTBR. No firmware build, USB/Spinel integration,
+## Install prebuilt OTBR on the Pi
+
+After applying the UART configuration and rebooting, copy
+`radio_rcp/pi-install-otbr.sh` to the Pi and run it with sudo. This is a Pi host
+installer, not a firmware build script. It installs Debian's Docker package and
+the official `openthread/border-router` ARM64 image without compiling sources.
+
+It configures Wi-Fi uplink `wlan0`, UART `/dev/ttyAMA0` at 115200 baud without
+flow control, IP forwarding and IPv6 router-advertisement acceptance. Host
+settings are saved in `/etc/sysctl.d/60-moist-node-otbr.conf`, OTBR settings in
+`/etc/otbr/docker.env`, and persistent OTBR data in `/var/lib/otbr`. The selected
+image digest is saved in `/etc/otbr/image` and used to pin the created container.
+Existing relevant configuration and forwarding values are backed up under
+`/var/backups/moist-node-otbr.*`. An existing container named `otbr` is never
+overwritten. The image is pulled when absent; updating it later is explicit.
+
+```bash
+sudo bash pi-install-otbr.sh
+sudo docker logs --tail 100 otbr
+sudo docker exec otbr ot-ctl version
+sudo docker exec otbr ot-ctl state
+```
+
+The installed service is a Docker container, not a native `otbr-agent.service`.
+Use `sudo docker stop otbr` / `sudo docker start otbr` to manage it. It is set to
+restart after reboot unless explicitly stopped, and container logs are capped
+at two 5 MB files for SD-card space. Docker starts on boot. No user is added to
+the Docker group; use sudo for administration.
+
+The installer starts OTBR to test the radio but does not create a Thread dataset
+or reboot. If no correctly flashed/powered/wired RCP responds, stop the container
+to avoid repeated retries and restart it after the radio is ready. Installing
+OTBR is separate from validating Spinel and provisioning the Thread network.
+No Pi application receiver is installed by this script.
+
+The RCP build does not install OTBR; the separate Pi helper above does. No firmware build, verified USB/Spinel integration,
 RF or bootloader test has been run for this configuration. Script syntax checks
 cannot confirm board compatibility; build and validate on the actual hardware.
