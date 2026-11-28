@@ -23,7 +23,72 @@ The scripts call west, which calls CMake and Ninja for you. This project uses
 Pinned versions: Zephyr **v4.4.0**, west **1.5.0**, Zephyr SDK **1.0.1**,
 Python **3.12**. Board: `promicro_nrf52840/nrf52840/uf2`.
 
-## Install once after cloning
+## Ubuntu/Linux quick start
+
+Run these commands from the project folder as your normal user. Setup uses sudo
+only for host packages and, when needed on Ubuntu 22.04, repository setup. It
+installs Python 3.12 alongside the system Python on 22.04; Ubuntu 24.04 provides
+Python 3.12 by default. The system `python3` is not replaced.
+
+```bash
+# Install host tools, Python environment, Zephyr dependencies and ARM SDK:
+bash scripts/ubuntu/install.sh
+# setup.sh is an equivalent entry point.
+
+# Build the receiver and sender into separate directories:
+bash scripts/ubuntu/build.sh --role receiver
+bash scripts/ubuntu/build.sh --role sender
+```
+
+| Role | Linux firmware output |
+| --- | --- |
+| Receiver | `build/linux/receiver/zephyr/zephyr.uf2` |
+| Sender | `build/linux/sender/zephyr/zephyr.uf2` |
+
+### Flash on Linux
+
+Connect one board with a USB data cable, then double-reset it into its UF2
+bootloader. Find the mounted volume containing `INFO_UF2.TXT`, normally under
+`/media/$USER/` on Ubuntu Desktop. Substitute its actual path below; the volume
+name is not necessarily `UF2_VOLUME`. On a headless system, mount the volume
+with write access for your user first.
+
+```bash
+# Flash the receiver board:
+bash scripts/ubuntu/flash.sh --role receiver --mount "/media/$USER/UF2_VOLUME"
+# Connect the sender board, enter its bootloader, and use its actual mount path:
+bash scripts/ubuntu/flash.sh --role sender --mount "/media/$USER/UF2_VOLUME"
+```
+
+The script copies the selected UF2 without replacing the bootloader. The board
+should reboot and its UF2 drive disappear. You can also copy the corresponding
+UF2 from the table manually. Start the receiver first, then the sender.
+
+### Monitor and clean on Linux
+
+```bash
+# Grant serial access once, then log out and back in:
+sudo usermod -aG dialout "$USER"
+
+# List serial ports, then select the board's application port:
+bash scripts/ubuntu/monitor.sh
+bash scripts/ubuntu/monitor.sh --port /dev/ttyACM0
+
+# Remove both Linux role outputs and rebuild only the receiver:
+bash scripts/ubuntu/build-clean.sh --role receiver
+# Remove Linux outputs without rebuilding:
+bash scripts/ubuntu/clean.sh
+```
+
+Exit the monitor with Esc, or Ctrl+T followed by Q. Close it before reflashing.
+Linux uses `.venv-linux`, `.tools/linux`, and `build/linux/`; Linux cleanup keeps
+Windows build outputs. Windows cleanup removes all of `build/`, including Linux
+outputs. Do not run Windows and Linux workspace operations concurrently in a
+shared checkout. See the [detailed Ubuntu guide](scripts/ubuntu/README.md) for
+setup flags, permissions, and troubleshooting. Ubuntu installation and hardware
+operation still need verification on the target host.
+
+## Windows: install once after cloning
 
 For Ubuntu, use the separate [Ubuntu scripts and setup guide](scripts/ubuntu/README.md).
 They support both sender and receiver builds, with Linux-specific environments
