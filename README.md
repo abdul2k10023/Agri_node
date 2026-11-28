@@ -25,6 +25,10 @@ Python **3.12**. Board: `promicro_nrf52840/nrf52840/uf2`.
 
 ## Install once after cloning
 
+For Ubuntu, use the separate [Ubuntu scripts and setup guide](scripts/ubuntu/README.md).
+They support both sender and receiver builds, with Linux-specific environments
+and output directories. The commands below are for Windows.
+
 Open a normal Windows PowerShell in the cloned project folder and run:
 
 ```powershell
