@@ -218,6 +218,12 @@ appears over USB after a double reset. It can still be flashed over USB.
 
 On Raspberry Pi OS, configure the GPIO serial port for OTBR:
 
+The reproducible helper `radio_rcp/pi-configure-uart.sh` applies the UART boot
+settings below on a Pi Zero 2 W. Run it on the Pi using sudo, not on your build
+computer. It backs up the boot files and prior service states under
+`/var/backups/moist-node-uart.*`, disables Bluetooth/serial-login services,
+and does not reboot or install OTBR. Reboot separately when ready. Manual steps:
+
 1. Run `sudo raspi-config`, choose Interface Options -> Serial Port, disable
    the serial login shell and enable the serial hardware. This removes the
    login console from the transport so it cannot inject text into Spinel.
