@@ -1,11 +1,11 @@
-# Pro Micro nRF52840 USB RCP for Raspberry Pi OTBR
+# Pro Micro nRF52840 USB/UART RCP for Raspberry Pi OTBR
 
 This is a standalone Zephyr Radio Co-Processor application. Flash it onto the
 Pro Micro connected to the Pi. This branch contains no remote sensor firmware
 and no Pi receiver application.
 
 ```text
-Raspberry Pi OTBR <--- USB CDC ACM / Spinel ---> Pro Micro nRF52840 RCP
+Raspberry Pi OTBR <--- USB or UART / Spinel ---> Pro Micro nRF52840 RCP
                                                         |
                                                  802.15.4 network
 ```
@@ -21,7 +21,9 @@ are not implemented by this radio firmware.
 | --- | --- |
 | `west.yml` | Pins Zephyr v4.4.0 and its dependency manifest. |
 | `CMakeLists.txt` | Builds only the RCP application's `src/main.c`. |
-| `prj.conf` | Selects RCP architecture and USB; disables text output. |
+| `prj.conf` | Shared RCP configuration; disables text output. |
+| `usb.conf`, `uart.conf` | Transport settings selected at build time; UART has no RTS/CTS. |
+| `uart.overlay` | Route Spinel to UART0, 115200 baud, TX=P0.09 and RX=P0.10; disable runtime USB. |
 | `app.overlay` | Routes `zephyr,ot-uart` to the board's existing USB CDC ACM port. |
 | `src/main.c` | Compile-time checks; Zephyr initializes the actual RCP. |
 | `setup.ps1`, `common.ps1`, `build.ps1` | Independent Windows setup and build. |
@@ -34,10 +36,10 @@ mode, this project selects `CONFIG_OPENTHREAD_COPROCESSOR_RCP=y`.
 
 The board target is **`promicro_nrf52840/nrf52840/uf2`**, retaining the board's UF2
 application partition. Do not substitute an nRF52840 DK or Nordic dongle image.
-USB product name: `Moist Node OpenThread RCP`. The existing board CDC ACM device
+USB is the default transport. Its product name is `Moist Node OpenThread RCP`. The existing board CDC ACM device
 is reused; no second USB port is created. Console, printk, shell and logging are
 disabled so they cannot corrupt Spinel traffic. No serial banner or heartbeat
-LED is implemented. `main()` returns, leaving USB/OpenThread system threads running.
+LED is implemented. `main()` returns, leaving transport/OpenThread system threads running.
 
 ## Windows setup and build (run yourself)
 
@@ -45,7 +47,8 @@ From the repository root in a normal PowerShell:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\radio_rcp\setup.ps1
-powershell -NoProfile -ExecutionPolicy Bypass -File .\radio_rcp\build.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\radio_rcp\build.ps1 -Transport USB
+powershell -NoProfile -ExecutionPolicy Bypass -File .\radio_rcp\build.ps1 -Transport UART
 ```
 
 Setup installs missing host tools through winget, finds/installs Python 3.12,
@@ -56,14 +59,15 @@ Optional `-FullTooling` installs broader Zephyr Python tooling. Explicit
 `-RepairDependency <west-project-name>` discards changes only in the named
 downloaded repository; it is not run automatically.
 
-Output: `build/radio_rcp/zephyr/zephyr.uf2`. There is no dependency on a root
+Outputs: `build/radio_rcp/usb/zephyr/zephyr.uf2` and `build/radio_rcp/uart/zephyr/zephyr.uf2`. There is no dependency on a root
 `scripts/` folder or a `firmware/` application.
 
 ## Ubuntu setup and build (run yourself)
 
 ```bash
 bash radio_rcp/setup.sh
-bash radio_rcp/build.sh
+bash radio_rcp/build.sh --transport usb
+bash radio_rcp/build.sh --transport uart
 ```
 
 Use your normal user, not root. Setup uses sudo for apt packages and repository
@@ -91,7 +95,7 @@ an interpreter with venv support must already exist. Existing incomplete or
 outdated virtual environments are not deleted automatically. No Python or
 pySerial source files are patched.
 
-Output: `build/linux/radio_rcp/zephyr/zephyr.uf2`. Invoke scripts with Bash;
+Outputs: `build/linux/radio_rcp/usb/zephyr/zephyr.uf2` and `build/linux/radio_rcp/uart/zephyr/zephyr.uf2`. Invoke scripts with Bash;
 executable permissions are not required. Linux and Windows use separate
 virtual environments, SDK directories and CMake caches. Their locks are
 independent, so do not run workspace operations concurrently across operating
@@ -111,19 +115,34 @@ its setup/build expects `manifest.path=firmware`; restore that with west from
 the appropriate Python environment. Ignored environments and downloaded sources
 remain reusable, but CMake caches must remain separated.
 
+## How transport selection works
+
+Both build wrappers default to USB and use separate directories for each
+transport. They pass `-DRCP_TRANSPORT=usb` or `-DRCP_TRANSPORT=uart` at initial
+configuration. CMake selects `prj.conf` plus the corresponding `.conf` and
+selects `app.overlay` (USB) or `uart.overlay` (UART) before Zephyr processes them.
+The same RCP `src/main.c` and OpenThread implementation are compiled in both.
+Compile-time guards require a supported, enabled transport and no console output.
+The hardware UART profile is guarded as 115200 baud without flow control.
+
+For direct west builds, select a separate build directory and pass
+`-- -DRCP_TRANSPORT=uart` after the application arguments. Old images directly
+under `build/radio_rcp/zephyr` or `build/linux/radio_rcp/zephyr` are not selected
+by the new wrappers. Use the transport subdirectories listed above.
+
 ## Flash over USB
 
 Double-reset the radio board into its UF2 bootloader. Verify the destination
-contains `INFO_UF2.TXT`, then copy the RCP image. Replace the example drive/path:
+contains `INFO_UF2.TXT`, then copy the RCP image. The examples flash UART; replace the `uart` directory with `usb` to flash USB. Replace the example drive/path:
 
 ```powershell
 Get-Content F:\INFO_UF2.TXT
-Copy-Item .\build\radio_rcp\zephyr\zephyr.uf2 F:\zephyr.uf2
+Copy-Item .\build\radio_rcp\uart\zephyr\zephyr.uf2 F:\zephyr.uf2
 ```
 
 ```bash
 cat "/media/$USER/UF2_VOLUME/INFO_UF2.TXT"
-cp build/linux/radio_rcp/zephyr/zephyr.uf2 "/media/$USER/UF2_VOLUME/zephyr.uf2"
+cp build/linux/radio_rcp/uart/zephyr/zephyr.uf2 "/media/$USER/UF2_VOLUME/zephyr.uf2"
 sync
 ```
 
@@ -132,9 +151,9 @@ normal user first. The board should reboot and the volume disappear. Use UF2
 copying rather than a full chip erase, preserving the factory bootloader.
 A successful copy is not proof that RCP/Spinel communication works.
 
-## Connect to Raspberry Pi OTBR
+## Connect to Raspberry Pi OTBR over USB
 
-1. Plug the flashed board into the Pi with a USB data cable.
+1. Build and flash the USB profile, then plug the board into the Pi with a USB data cable.
 2. Find its application serial device:
 
    ```bash
@@ -175,6 +194,89 @@ A successful copy is not proof that RCP/Spinel communication works.
    Network credentials belong to the host/device commissioning flow, not this
    RCP image. SRP/discovery and application handshake support belong in OTBR and
    separate endpoint applications.
+
+## Connect UART to Raspberry Pi Zero 2 W
+
+Build/flash the UART profile. It reuses the Pro Micro board's default UART0
+pinctrl: TX=P0.09 and RX=P0.10, 115200 baud, 8 data bits, no parity, one stop
+bit (8N1), and no RTS/CTS. Confirm those Nordic pin numbers against your board's
+silkscreen/pinout; physical header positions and Arduino labels are different.
+The board definition already configures the NFC-capable pins as GPIO.
+
+With both boards powered off while wiring:
+
+| Raspberry Pi Zero 2 W | Pro Micro nRF52840 |
+| --- | --- |
+| GPIO14 / physical pin 8 (TX) | P0.10 (RX) |
+| GPIO15 / physical pin 10 (RX) | P0.09 (TX) |
+| GND, for example physical pin 6 | GND |
+
+Use 3.3 V logic, not RS-232 or 5 V signal levels. Power the Pro Micro through a
+suitable board supply or USB; TX/RX wires do not supply power. The UART firmware
+has no runtime USB serial device, although the factory UF2 bootloader still
+appears over USB after a double reset. It can still be flashed over USB.
+
+On Raspberry Pi OS, configure the GPIO serial port for OTBR:
+
+1. Run `sudo raspi-config`, choose Interface Options -> Serial Port, disable
+   the serial login shell and enable the serial hardware. This removes the
+   login console from the transport so it cannot inject text into Spinel.
+2. To use the PL011 UART on the header, put these settings under the applicable
+   section (for example `[all]`) in `/boot/firmware/config.txt`; older systems
+   use `/boot/config.txt`:
+
+   ```ini
+   enable_uart=1
+   dtoverlay=disable-bt
+   ```
+
+   Remove conflicting Bluetooth/UART remapping settings rather than stacking
+   incompatible overlays. This disables Bluetooth, but not Wi-Fi. If Bluetooth
+   is required, an alternative mapping needs separate configuration.
+3. Disable its Bluetooth UART service, then reboot:
+
+   ```bash
+   sudo systemctl disable hciuart
+   sudo reboot
+   ```
+
+4. Confirm the serial alias and that no login console is using it:
+
+   ```bash
+   readlink -f /dev/serial0
+   cat /proc/cmdline
+   ```
+
+   On this mapping the alias should select the PL011, normally `ttyAMA0`.
+   Ensure no `console=serial0,...`, console for the actual UART, or early UART
+   debug output remains in the boot command line. Do not open a serial monitor
+   on the port while OTBR uses it. Ubuntu on a Pi may use different boot/service
+   configuration; these raspi-config steps are specifically for Raspberry Pi OS.
+5. Replace the USB radio URL in native OTBR's `/etc/default/otbr-agent` with:
+
+   ```text
+   spinel+hdlc+uart:///dev/serial0?uart-baudrate=115200
+   ```
+
+   Do not add `uart-flow-control`: this profile has no RTS/CTS wires and disables
+   hardware flow control. In OpenThread's host parser, the presence of that
+   parameter enables flow control; `uart-flow-control=0` is not a safe substitute
+   for omitting it. With Docker, change `OT_RCP_DEVICE` and the passed-through
+   device to the GPIO UART, following the resolved device path as needed.
+   Preserve the Thread/uplink options (`-I wpan0`, `-B wlan0` for Wi-Fi).
+6. Ensure the OTBR service/container can access the UART, restart OTBR, and
+   inspect `journalctl -u otbr-agent` for successful RCP initialization.
+
+RTS/CTS can pause transmission when a receiver is busy, reducing buffer overflow.
+It is not configured in this initial three-wire profile. Adding it later means
+assigning two extra pins on both boards, crossing RTS to CTS, and enabling it in
+both devicetrees and OTBR. Start with short wires and verify Spinel stability;
+heavy traffic or higher baud rates may warrant hardware flow control.
+
+See the official [Pi UART configuration guide](https://www.raspberrypi.com/documentation/computers/configuration.html#configure-device-tree-overlays-for-uarts)
+for PL011/Bluetooth routing and the
+[Spinel framing specification](https://github.com/openthread/spinel-spec/blob/master/core/appendix-framing.md)
+for transport/flow-control details.
 
 This project does not install OTBR. No firmware build, USB/Spinel integration,
 RF or bootloader test has been run for this configuration. Script syntax checks

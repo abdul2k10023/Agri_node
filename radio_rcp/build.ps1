@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param()
+param([ValidateSet('USB', 'UART')][string]$Transport = 'USB')
 
 . (Join-Path $PSScriptRoot 'common.ps1')
 $operationLock = Enter-ProjectOperation 'radio-rcp-build'
@@ -11,11 +11,13 @@ try {
     if ($LASTEXITCODE -ne 0 -or "$manifestPath" -ne 'radio_rcp') {
         throw 'Run radio_rcp\setup.ps1 to select the RCP dependency manifest.'
     }
-    $buildDirectory = 'build/radio_rcp'
+    $transportName = $Transport.ToLowerInvariant()
+    $buildDirectory = "build/radio_rcp/$transportName"
     $buildArguments = @('-m', 'west', 'build', '-p', 'auto', '-b', $ProjectBoard,
         '-d', $buildDirectory, 'radio_rcp')
     if (!(Test-Path -LiteralPath (Join-Path $ProjectRoot "$buildDirectory/build.ninja"))) {
-        $buildArguments += @('--', '-GNinja', '-DCMAKE_EXPORT_COMPILE_COMMANDS=ON')
+        $buildArguments += @('--', '-GNinja', '-DCMAKE_EXPORT_COMPILE_COMMANDS=ON',
+            "-DRCP_TRANSPORT=$transportName")
     }
     Invoke-Checked $ProjectPython $buildArguments
     $image = Join-Path $ProjectRoot "$buildDirectory/zephyr/zephyr.uf2"

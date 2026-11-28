@@ -1,0 +1,28 @@
+/ {
+    chosen {
+        zephyr,ot-uart = &uart0;
+        /delete-property/ zephyr,console;
+        /delete-property/ zephyr,shell-uart;
+        /delete-property/ zephyr,uart-mcumgr;
+        /delete-property/ zephyr,bt-mon-uart;
+        /delete-property/ zephyr,bt-c2h-uart;
+    };
+};
+
+/* Explicitly use the board's default UART pins: TX=P0.09, RX=P0.10. */
+&uart0 {
+    status = "okay";
+    current-speed = <115200>;
+    pinctrl-0 = <&uart0_default>;
+    pinctrl-1 = <&uart0_sleep>;
+    pinctrl-names = "default", "sleep";
+    /delete-property/ hw-flow-control;
+};
+
+&board_cdc_acm_uart {
+    status = "disabled";
+};
+
+&zephyr_udc0 {
+    status = "disabled";
+};

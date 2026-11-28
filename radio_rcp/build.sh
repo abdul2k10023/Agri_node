@@ -1,9 +1,19 @@
 #!/usr/bin/env bash
 set -euo pipefail
-if (($#)); then
-    echo 'Usage: bash radio_rcp/build.sh' >&2
-    exit 1
-fi
+transport=usb
+while (($#)); do
+    case "$1" in
+        --transport)
+            (($# >= 2)) || { echo '--transport needs usb or uart.' >&2; exit 1; }
+            transport=${2,,}
+            [[ $transport == usb || $transport == uart ]] || {
+                echo 'Transport must be usb or uart.' >&2; exit 1;
+            }
+            shift 2 ;;
+        -h|--help) echo 'Usage: bash radio_rcp/build.sh [--transport usb|uart]'; exit 0 ;;
+        *) echo "Unknown option: $1" >&2; exit 1 ;;
+    esac
+done
 [[ $(uname -s) == Linux ]] || { echo 'Use build.ps1 on Windows.' >&2; exit 1; }
 project_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 python="$project_root/.venv-linux/bin/python"
@@ -27,11 +37,11 @@ cd -- "$project_root"
     echo 'Run bash radio_rcp/setup.sh to select the RCP dependency manifest.' >&2
     exit 1
 }
-build_directory="$project_root/build/linux/radio_rcp"
+build_directory="$project_root/build/linux/radio_rcp/$transport"
 arguments=(-m west build -p auto -b promicro_nrf52840/nrf52840/uf2
     -d "$build_directory" radio_rcp)
 if [[ ! -f "$build_directory/build.ninja" ]]; then
-    arguments+=(-- -GNinja -DCMAKE_EXPORT_COMPILE_COMMANDS=ON)
+    arguments+=(-- -GNinja -DCMAKE_EXPORT_COMPILE_COMMANDS=ON "-DRCP_TRANSPORT=$transport")
 fi
 "$python" "${arguments[@]}"
 image="$build_directory/zephyr/zephyr.uf2"
