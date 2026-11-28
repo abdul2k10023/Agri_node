@@ -23,6 +23,10 @@ else
     unset ZEPHYR_SDK_INSTALL_DIR
 fi
 cd -- "$project_root"
+[[ $("$python" -m west config --local manifest.path) == radio_rcp ]] || {
+    echo 'Run bash radio_rcp/setup.sh to select the RCP dependency manifest.' >&2
+    exit 1
+}
 build_directory="$project_root/build/linux/radio_rcp"
 arguments=(-m west build -p auto -b promicro_nrf52840/nrf52840/uf2
     -d "$build_directory" radio_rcp)

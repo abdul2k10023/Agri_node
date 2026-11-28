@@ -69,10 +69,10 @@ function Enter-ProjectOperation {
 
 function Assert-ProjectEnvironment {
     if (!(Test-Path -LiteralPath $ProjectPython)) {
-        throw 'Python environment missing. Run scripts\install.ps1 first.'
+        throw 'Python environment missing. Run radio_rcp\setup.ps1 first.'
     }
     if (!(Test-Path -LiteralPath (Join-Path $ProjectZephyr 'VERSION'))) {
-        throw 'Zephyr checkout missing. Run scripts\install.ps1 first.'
+        throw 'Zephyr checkout missing. Run radio_rcp\setup.ps1 first.'
     }
 }
 
@@ -121,18 +121,6 @@ function Assert-ManagedDirectory {
         if (!$cursor) { break }
     }
     return $absolutePath
-}
-
-function Remove-ProjectBuild {
-    $buildPath = Assert-ManagedDirectory (Join-Path $ProjectRoot 'build') $ProjectRoot
-    if (!(Test-Path -LiteralPath $buildPath)) {
-        Write-Host 'Build directory is already clean.'
-        return
-    }
-    $links = @(Get-ChildItem -LiteralPath $buildPath -Recurse -Force -Attributes ReparsePoint)
-    if ($links.Count) { throw 'Refusing to clean a build directory containing symbolic links or junctions.' }
-    Write-Host "Removing generated files: $buildPath"
-    Remove-Item -LiteralPath $buildPath -Recurse -Force
 }
 
 Update-ProjectPath

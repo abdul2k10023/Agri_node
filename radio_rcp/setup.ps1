@@ -120,21 +120,22 @@ try {
     if (!(Test-Path -LiteralPath $ProjectPython)) {
         Invoke-Checked $hostPython.Program (@($hostPython.Prefix) + @('-m', 'venv', (Join-Path $ProjectRoot '.venv')))
     }
-    Invoke-Checked $ProjectPython @('-c', "import sys; assert sys.version_info[:2] == (3, 12), 'Remove the old .venv directory and rerun install.ps1 to recreate it with Python 3.12'")
+    Invoke-Checked $ProjectPython @('-c', "import sys; assert sys.version_info[:2] == (3, 12), 'Remove the old .venv directory and rerun setup.ps1 to recreate it with Python 3.12'")
     Set-ProjectEnvironment
     Invoke-Checked $ProjectPython @('-m', 'pip', 'install', '--disable-pip-version-check', '--prefer-binary', 'west==1.5.0')
 
     $stage = 'Zephyr workspace'
     if (!(Test-Path -LiteralPath (Join-Path $ProjectRoot '.west'))) {
-        Invoke-Checked $ProjectPython @('-m', 'west', 'init', '-l', 'firmware')
+        Invoke-Checked $ProjectPython @('-m', 'west', 'init', '-l', 'radio_rcp')
     }
     $workspace = & $ProjectPython -m west topdir
     if ($LASTEXITCODE -ne 0 -or [IO.Path]::GetFullPath("$workspace") -ne $ProjectRoot) {
         throw 'west resolved another workspace. Check this project''s .west directory.'
     }
     $manifestPath = & $ProjectPython -m west config --local manifest.path
-    if ($LASTEXITCODE -ne 0 -or "$manifestPath" -ne 'firmware') {
-        throw 'This workspace must use firmware/west.yml. Check .west/config.'
+    if ($LASTEXITCODE -ne 0) { throw 'Cannot read west manifest configuration.' }
+    if ("$manifestPath" -ne 'radio_rcp') {
+        Invoke-Checked $ProjectPython @('-m', 'west', 'config', '--local', 'manifest.path', 'radio_rcp')
     }
     foreach ($name in $RepairDependency) { Repair-DownloadedDependency $name }
 
@@ -157,14 +158,14 @@ try {
     $stage = 'ARM SDK'
     $requiredSdkVersion = (Get-Content -LiteralPath (Join-Path $ProjectZephyr 'SDK_VERSION') -Raw).Trim()
     if ($requiredSdkVersion -ne $ProjectSdkVersion) {
-        throw "Zephyr requires SDK $requiredSdkVersion. Update ProjectSdkVersion in scripts/common.ps1."
+        throw "Zephyr requires SDK $requiredSdkVersion. Update ProjectSdkVersion in radio_rcp/common.ps1."
     }
     Invoke-Checked $ProjectPython @('-m', 'west', 'sdk', 'install', '--version', $ProjectSdkVersion,
         '--install-dir', $ProjectSdk, '--gnu-toolchains', 'arm-zephyr-eabi')
-    Write-Host 'Install complete. Next: powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build.ps1'
+    Write-Host 'Install complete. Next: powershell -NoProfile -ExecutionPolicy Bypass -File .\radio_rcp\build.ps1'
 } catch {
     Write-Host "Installation stopped during: $stage" -ForegroundColor Red
-    Write-Host 'Fix the error above and rerun install.ps1. Completed downloads are reused.'
+    Write-Host 'Fix the error above and rerun setup.ps1. Completed downloads are reused.'
     Write-Host 'For socket/access errors, use a terminal with network and installed-tool access.'
     Write-Host 'For an interrupted Git checkout, stop other Git operations and use -RepairDependency <project-name>; see README.md.'
     throw

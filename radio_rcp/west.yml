@@ -8,5 +8,4 @@ manifest:
       import:
         path-prefix: deps
   self:
-    path: firmware
-
+    path: radio_rcp

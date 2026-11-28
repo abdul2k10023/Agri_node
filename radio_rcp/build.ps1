@@ -1,12 +1,16 @@
 [CmdletBinding()]
 param()
 
-. (Join-Path $PSScriptRoot '..\scripts\common.ps1')
+. (Join-Path $PSScriptRoot 'common.ps1')
 $operationLock = Enter-ProjectOperation 'radio-rcp-build'
 Push-Location $ProjectRoot
 try {
     Assert-ProjectEnvironment
     Set-ProjectEnvironment
+    $manifestPath = & $ProjectPython -m west config --local manifest.path
+    if ($LASTEXITCODE -ne 0 -or "$manifestPath" -ne 'radio_rcp') {
+        throw 'Run radio_rcp\setup.ps1 to select the RCP dependency manifest.'
+    }
     $buildDirectory = 'build/radio_rcp'
     $buildArguments = @('-m', 'west', 'build', '-p', 'auto', '-b', $ProjectBoard,
         '-d', $buildDirectory, 'radio_rcp')
