@@ -1,0 +1,6 @@
+/* board_cdc_acm_uart is provided by the Pro Micro board's devicetree. */
+/ {
+    chosen {
+        zephyr,ot-uart = &board_cdc_acm_uart;
+    };
+};

@@ -1,9 +1,11 @@
 /.venv/
+/.venv-linux/
 /.west/
 /.tools/
 /deps/
 /build/
 /.workspace.lock
+/.workspace-linux.lock
 __pycache__/
 *.pyc
 SESSION_NOTES.md
