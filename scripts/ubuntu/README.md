@@ -1,12 +1,13 @@
 # Ubuntu scripts
 
-Use Ubuntu 24.04 LTS as the baseline (Python 3.12). Newer Ubuntu releases need
+Ubuntu 22.04 and 24.04 LTS are supported setup targets. On 22.04, the installer
+uses a separate Python 3.12; 24.04 supplies Python 3.12 by default. Newer releases need
 Python 3.12 or newer and compatible Zephyr dependencies; they have not been
 tested. These scripts target x86_64 and ARM64 Linux hosts, with the ARM Zephyr
 toolchain for the Pro Micro nRF52840. ARM64 omits the x86-only multilib packages.
 
 Run as a normal user from the repository root. Only package installation uses
-sudo. No virtual-environment activation or permanent PATH changes are required.
+sudo (including repository setup when needed). No virtual-environment activation or permanent PATH changes are required.
 All examples invoke Bash explicitly, so executable file permissions are optional.
 
 ## Setup
@@ -34,6 +35,28 @@ bash scripts/ubuntu/install.sh --full-tooling
 # Skip apt when host packages have already been installed:
 bash scripts/ubuntu/install.sh --skip-host-tools
 ```
+
+### Ubuntu 22.04 and Python selection
+
+Setup first looks for `python3.12`, then a default `python3` that is at least
+3.12. If neither is available on Ubuntu 22.04, setup adds the third-party
+[deadsnakes PPA](https://launchpad.net/~deadsnakes/+archive/ubuntu/ppa) and installs
+`python3.12`, `python3.12-venv`, and `python3.12-dev` alongside system Python.
+The selected interpreter creates `.venv-linux`; pip installs project tools only
+inside that environment. It does not change `/usr/bin/python3`, use
+update-alternatives, or replace Ubuntu's Python 3.10. The PPA remains configured
+for package updates. `--skip-host-tools` also skips adding the PPA/installing
+Python, so a suitable interpreter and its venv support must already be present.
+
+After the earlier Python-version failure, update this checkout and simply rerun:
+
+```bash
+bash scripts/ubuntu/install.sh
+```
+
+Already installed host packages are reused. An existing incomplete or outdated
+`.venv-linux` is not deleted automatically; inspect it if setup reports a problem.
+The Ubuntu 22.04 apt/PPA installation still needs verification on an Ubuntu host.
 
 Do not run the entire installer with sudo. It does not repair/reset downloaded
 Git repositories automatically. Inspect and repair interrupted checkouts before

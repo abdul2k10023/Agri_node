@@ -22,6 +22,18 @@ source /etc/os-release
 lock_workspace
 cd -- "$PROJECT_ROOT"
 
+find_project_python() {
+    local candidate
+    for candidate in python3.12 python3; do
+        if command -v "$candidate" >/dev/null &&
+            "$candidate" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 12) else 1)' 2>/dev/null; then
+            command -v "$candidate"
+            return 0
+        fi
+    done
+    return 1
+}
+
 if $HOST_TOOLS; then
     packages=(git python3 python3-dev python3-venv cmake ninja-build gperf
         device-tree-compiler wget curl xz-utils file make gcc g++ ccache
@@ -32,10 +44,22 @@ if $HOST_TOOLS; then
     sudo apt-get update
     sudo apt-get install -y --no-install-recommends "${packages[@]}"
 fi
-python3 -c 'import sys; assert sys.version_info >= (3, 12), "Python 3.12+ required; use Ubuntu 24.04 or newer"'
+if ! host_python=$(find_project_python); then
+    if [[ ${VERSION_ID:-} == 22.04 ]] && $HOST_TOOLS; then
+        echo 'Ubuntu 22.04: installing separate Python 3.12 from the deadsnakes PPA.'
+        sudo apt-get install -y --no-install-recommends software-properties-common
+        sudo add-apt-repository -y ppa:deadsnakes/ppa
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends python3.12 python3.12-venv python3.12-dev
+        host_python=$(find_project_python) || die 'Python 3.12 installation failed; check apt output above.'
+    else
+        die 'Python 3.12+ not found. On Ubuntu 22.04, rerun without --skip-host-tools to install Python 3.12 alongside system Python.'
+    fi
+fi
+printf 'Project Python: %s\n' "$host_python"
 if [[ ! -x "$PROJECT_PYTHON" ]]; then
     [[ ! -e "$PROJECT_ROOT/.venv-linux" ]] || die 'Existing .venv-linux is incomplete; inspect it before retrying.'
-    python3 -m venv "$PROJECT_ROOT/.venv-linux"
+    "$host_python" -m venv "$PROJECT_ROOT/.venv-linux"
 fi
 "$PROJECT_PYTHON" -c 'import sys; assert sys.version_info >= (3, 12), "Existing Linux venv needs Python 3.12+"'
 set_project_environment
