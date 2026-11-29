@@ -32,7 +32,17 @@ Ubuntu 22.04 setup installs Python 3.12 alongside system Python when needed;
 24.04 provides it by default. Linux setup uses `.venv-linux` and `.tools/linux`.
 
 Double-reset the radio into its UF2 bootloader, check the destination volume
-contains `INFO_UF2.TXT`, and copy the appropriate RCP UF2 onto it. See the
+contains `INFO_UF2.TXT`, and flash the selected transport:
+
+```powershell
+.\radio_rcp\flash.ps1 -Transport UART -Drive F:
+```
+
+```bash
+bash radio_rcp/flash.sh --transport uart --mount "/media/$USER/UF2_VOLUME"
+```
+
+Replace the drive/mount path and select USB instead of UART as appropriate. See the
 [detailed guide](radio_rcp/README.md) for flashing and the Pi OTBR radio URL.
 
 UART uses Pro Micro TX=P0.09 and RX=P0.10, with no RTS/CTS. On Pi Zero 2 W,

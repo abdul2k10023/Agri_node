@@ -28,6 +28,7 @@ are not implemented by this radio firmware.
 | `src/main.c` | Compile-time checks; Zephyr initializes the actual RCP. |
 | `setup.ps1`, `common.ps1`, `build.ps1` | Independent Windows setup and build. |
 | `setup.sh`, `common.sh`, `build.sh` | Independent Ubuntu setup and build. |
+| `flash.ps1`, `flash.sh` | Copy the selected transport's UF2 to its bootloader volume. |
 
 The implementation uses the pinned Zephyr OpenThread port, based on the upstream
 [coprocessor sample](https://docs.zephyrproject.org/latest/samples/net/openthread/coprocessor/README.html).
@@ -133,21 +134,24 @@ by the new wrappers. Use the transport subdirectories listed above.
 ## Flash over USB
 
 Double-reset the radio board into its UF2 bootloader. Verify the destination
-contains `INFO_UF2.TXT`, then copy the RCP image. The examples flash UART; replace the `uart` directory with `usb` to flash USB. Replace the example drive/path:
+contains `INFO_UF2.TXT`, then run the flash wrapper. Both the transport and
+destination are mandatory. These examples flash UART; select USB instead when
+using USB Spinel. Replace the example drive/mount path with the actual one:
 
 ```powershell
-Get-Content F:\INFO_UF2.TXT
-Copy-Item .\build\radio_rcp\uart\zephyr\zephyr.uf2 F:\zephyr.uf2
+.\radio_rcp\flash.ps1 -Transport UART -Drive F:
 ```
 
 ```bash
-cat "/media/$USER/UF2_VOLUME/INFO_UF2.TXT"
-cp build/linux/radio_rcp/uart/zephyr/zephyr.uf2 "/media/$USER/UF2_VOLUME/zephyr.uf2"
-sync
+bash radio_rcp/flash.sh --transport uart --mount "/media/$USER/UF2_VOLUME"
 ```
 
 On headless Ubuntu, mount the bootloader volume with write permission for your
-normal user first. The board should reboot and the volume disappear. Use UF2
+normal user first. The scripts check that the image and bootloader marker exist
+before copying, and do not build, format, mount or erase disks. Windows uses
+`build/radio_rcp/<transport>/zephyr/zephyr.uf2`; Linux uses
+`build/linux/radio_rcp/<transport>/zephyr/zephyr.uf2`. Manual UF2 copying also
+works. The board should reboot and the volume disappear. Use UF2
 copying rather than a full chip erase, preserving the factory bootloader.
 A successful copy is not proof that RCP/Spinel communication works.
 
