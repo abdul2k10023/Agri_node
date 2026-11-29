@@ -35,6 +35,15 @@ The implementation uses the pinned Zephyr OpenThread port, based on the upstream
 No downloaded library sources are modified. Unlike that sample's default NCP
 mode, this project selects `CONFIG_OPENTHREAD_COPROCESSOR_RCP=y`.
 
+The RCP explicitly selects Thread 1.4, Nordic radio encryption
+(`CONFIG_NRF_802154_ENCRYPTION=y`) and packet transmit timing
+(`CONFIG_NET_PKT_TXTIME=y`). These enable the `tx-security` and `tx-timing`
+capabilities required by the installed OTBR host. The earlier default Thread
+1.1 image replied to Spinel version queries but OTBR rejected it with
+`RadioSpinelIncompatible`. Rebuild and reflash after this configuration change,
+then verify the reported capabilities and successful OTBR initialization.
+This configures radio-level Thread security, not application encryption.
+
 The board target is **`promicro_nrf52840/nrf52840/uf2`**, retaining the board's UF2
 application partition. Do not substitute an nRF52840 DK or Nordic dongle image.
 USB is the default transport. Its product name is `Moist Node OpenThread RCP`. The existing board CDC ACM device
