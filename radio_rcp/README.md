@@ -35,14 +35,18 @@ The implementation uses the pinned Zephyr OpenThread port, based on the upstream
 No downloaded library sources are modified. Unlike that sample's default NCP
 mode, this project selects `CONFIG_OPENTHREAD_COPROCESSOR_RCP=y`.
 
-The RCP explicitly selects Thread 1.4, Nordic radio encryption
-(`CONFIG_NRF_802154_ENCRYPTION=y`) and packet transmit timing
-(`CONFIG_NET_PKT_TXTIME=y`). These enable the `tx-security` and `tx-timing`
-capabilities required by the installed OTBR host. The earlier default Thread
-1.1 image replied to Spinel version queries but OTBR rejected it with
-`RadioSpinelIncompatible`. Rebuild and reflash after this configuration change,
-then verify the reported capabilities and successful OTBR initialization.
-This configures radio-level Thread security, not application encryption.
+The RCP explicitly selects Thread 1.4 and Nordic radio encryption
+(`CONFIG_NRF_802154_ENCRYPTION=y`). Thread 1.4 enables OpenThread's software
+transmit-timing fallback. Hardware packet transmit timing is disabled
+(`CONFIG_NET_PKT_TXTIME=n`): the pinned Nordic open-source service layer disables
+its delayed-TX API, so enabling that path causes an undefined reference to
+`nrf_802154_transmit_raw_at` at link time. The software fallback is intended to
+supply `tx-timing`, while radio encryption supplies `tx-security`, as required
+by the installed OTBR host. The earlier default Thread 1.1 image replied to
+Spinel queries but OTBR rejected it with `RadioSpinelIncompatible`. Rebuild and
+reflash, then verify the actual reported capabilities and OTBR initialization;
+software timing accuracy also needs hardware validation. This configures
+radio-level Thread security, not application encryption.
 
 The board target is **`promicro_nrf52840/nrf52840/uf2`**, retaining the board's UF2
 application partition. Do not substitute an nRF52840 DK or Nordic dongle image.
