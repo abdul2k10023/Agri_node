@@ -1,8 +1,9 @@
 # Pro Micro nRF52840 USB/UART RCP for Raspberry Pi OTBR
 
 This is a standalone Zephyr Radio Co-Processor application. Flash it onto the
-Pro Micro connected to the Pi. This branch contains no remote sensor firmware
-and no Pi receiver application.
+Pro Micro connected to the Pi. The RCP project contains no remote sensor firmware
+or receiver application. The separate [Pi collector](../pi_collector/README.md)
+provides the host application without adding sensor code to the RCP build.
 
 ```text
 Raspberry Pi OTBR <--- USB or UART / Spinel ---> Pro Micro nRF52840 RCP
