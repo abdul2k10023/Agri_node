@@ -8,3 +8,5 @@ __pycache__/
 *.pyc
 SESSION_NOTES.md
 AGENTS.md
+/.venv-linux/
+/.workspace-linux.lock
