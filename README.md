@@ -173,8 +173,8 @@ Python 3.9 can remain installed alongside the project's Python 3.12.
 
 The sensor firmware is an always-awake Minimal Thread Device (MTD). It requires
 an existing parent router, such as OTBR. It cannot form a network alone or act
-as a parent for another sensor. The former two-identical-board hello demo has
-been replaced; the Pi's USB radio needs separate RCP firmware.
+as a parent for another sensor. The Pi uses a separate nRF52840 radio running
+RCP firmware. It exchanges Spinel messages with OTBR over UART.
 
 Application code:
 
@@ -208,6 +208,28 @@ address and port. Thread attachment alone does not confirm SRP registration.
 This repository does not yet include the Pi discovery/receiver application or
 RCP project. Discovery and the application session are separate from Thread
 network attachment.
+
+In this Pi setup, OTBR publishes the SRP registration via mDNS on `wlan0`.
+The collector browses that link for the service and sends application UDP
+packets through the Thread interface `wpan0`. The advertisement carries the
+sensor's address and port. The readings travel in the `DATA` packets.
+
+```mermaid
+sequenceDiagram
+    participant S as Moisture sensor
+    participant B as OTBR on the Pi
+    participant C as Pi collector
+    S->>B: Attach to the Thread network
+    S->>B: Register _moisture._udp via SRP (port 4242)
+    B-->>C: Publish DNS-SD via mDNS on wlan0 (IPv6 address and port)
+    Note over S,C: Unicast IPv6 UDP via wpan0 and the Thread radio
+    C->>S: OPEN (five-minute interval)
+    S-->>C: OPEN_ACK (session ID)
+    loop First batch after OPEN, then every five minutes
+        S->>C: DATA (sequence, status, five readings)
+        C-->>S: DATA_ACK (session ID and sequence)
+    end
+```
 
 ### Application protocol, version 1
 
