@@ -23,6 +23,35 @@ The scripts call west, which calls CMake and Ninja for you. This project uses
 Pinned versions: Zephyr **v4.4.0**, west **1.5.0**, Zephyr SDK **1.0.1**,
 Python **3.12**. Board: `promicro_nrf52840/nrf52840/uf2`.
 
+## Build, flash, and monitor on Linux
+
+Run these commands from the Agri_node checkout on the `nrf_moisture_node` branch.
+Install the project tools once, then build:
+
+```bash
+bash scripts/linux/install.sh
+bash scripts/linux/build.sh
+```
+
+The build produces `build/linux/moisture/zephyr/zephyr.uf2`. Double-reset the
+moisture board to open its UF2 bootloader, then replace the example mount path
+with the actual mounted volume:
+
+```bash
+bash scripts/linux/flash.sh --mount "/media/$USER/ACTUAL_UF2_VOLUME"
+```
+
+After the board reboots, list the serial ports and open the one for the board:
+
+```bash
+bash scripts/linux/monitor.sh
+bash scripts/linux/monitor.sh --port /dev/ttyACM0
+```
+
+Replace `/dev/ttyACM0` with the listed device if it differs. Press Esc to exit.
+See [Linux script options](scripts/linux/README.md) for clean builds and setup
+options.
+
 ## Install once after cloning
 
 Open a normal Windows PowerShell in the cloned project folder and run:
