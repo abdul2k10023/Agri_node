@@ -49,8 +49,8 @@ int main(void)
                 printk("Board: %s | UF2 application | USB console ready\n",
                        CONFIG_BOARD_TARGET);
                 printk("SENSE=P0.22 CHARGE=P0.20 DISCHARGE=P0.24\n");
-                printk("Five consecutive raw charge times every %d ms; -1=failed sample\n",
-                       SAMPLE_INTERVAL_MS);
+                printk("%d raw charge times every %d ms; -1=failed sample; %dx IQR filter\n",
+                       MOISTURE_SAMPLE_COUNT, SAMPLE_INTERVAL_MS, MOISTURE_IQR_MULTIPLIER);
                 printk("Provisional wetness endpoints: dry=%d us, wet=%d us\n",
                        MOISTURE_DRY_US, MOISTURE_WET_US);
             }
@@ -58,6 +58,9 @@ int main(void)
 
         struct moisture_samples samples;
         int status = ping_moisture_sensor(&samples);
+        struct moisture_summary summary;
+        int filter_status = moisture_filter_average(&samples, &summary);
+        int percent = filter_status == 0 ? moisture_percent(summary.average_us) : -1;
         ++batch;
         if (terminal_open) {
             printk("uptime=%" PRId64 " ms batch=%" PRIu32 " status=%d us=",
@@ -65,15 +68,18 @@ int main(void)
             for (int i = 0; i < MOISTURE_SAMPLE_COUNT; ++i) {
                 printk("%s%" PRId64, i == 0 ? "" : ",", samples.elapsed_us[i]);
             }
-            printk(" moisture_pct=");
-            for (int i = 0; i < MOISTURE_SAMPLE_COUNT; ++i) {
-                int percent = moisture_percent(samples.elapsed_us[i]);
-
-                if (percent < 0) {
-                    printk("%sNA", i == 0 ? "" : ",");
-                } else {
-                    printk("%s%d", i == 0 ? "" : ",", percent);
-                }
+            printk(" valid=%d accepted=%d filter_status=%d average_us=",
+                   summary.valid_count, summary.accepted_count,
+                   filter_status);
+            if (filter_status < 0) {
+                printk("NA");
+            } else {
+                printk("%" PRId64, summary.average_us);
+            }
+            if (percent < 0) {
+                printk(" moisture_pct=NA");
+            } else {
+                printk(" moisture_pct=%d", percent);
             }
             printk(" LED=%s\n", led_error < 0 ? "GPIO error" : "heartbeat running");
         }

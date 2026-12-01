@@ -8,7 +8,7 @@ handshake is needed.
 ## What runs
 
 `main.c` configures the onboard LED, then calls `ping_moisture_sensor()` directly
-in the main Zephyr thread. It collects five consecutive raw charge times on
+in the main Zephyr thread. It collects ten consecutive raw charge times on
 approximately two-second start-to-start deadlines. The first batch starts at
 boot. The LED toggles each batch. Sampling continues with the USB terminal
 closed; opening the terminal prints a fresh banner and subsequent batches.
@@ -23,9 +23,20 @@ The GPIO measurement sequence is unchanged:
 
 Each sample retains the 20 ms discharge hold, 10 microsecond release delay,
 10,000 microsecond charge timeout and existing cycle-counter conversion. The
-five readings are collected together, not spaced two seconds apart. No
-averaging is applied. A separate conversion produces a percentage for each raw
-reading, without changing the raw values.
+ten readings are collected together, not spaced two seconds apart. Failed
+readings are excluded, then a sorted copy is filtered using 2 x IQR boundaries.
+The accepted times are averaged, and only that final average is converted to
+one percentage. The original raw values are retained for logging.
+
+Q1 is the median of the lower half and Q3 the median of the upper half; for an
+odd valid count, the central reading is excluded from both halves. Boundaries
+are inclusive: `Q1 - 2 * (Q3 - Q1)` through `Q3 + 2 * (Q3 - Q1)`. With ten valid
+readings, Q1 is the third sorted value and Q3 the eighth. Failed readings do not
+participate. At least three valid readings are required to filter and at least
+three accepted readings to report an average; otherwise average/percentage are
+`NA`. Quartiles retain half-microsecond precision; the average truncates to whole
+microseconds. When IQR is zero, only readings equal to the quartiles are accepted.
+Small batches can still miss outliers; inspect the raw logs when tuning.
 
 Set `MOISTURE_DRY_US` and `MOISTURE_WET_US` in `firmware/src/moisture.h` to the
 charging times for a dry sensor in air (0%) and a sensor in water (100%). The
@@ -42,12 +53,15 @@ Example USB output (illustrative, using dry=100 us and wet=1,000 us):
 ```text
 Moist Node sensor debug: Zephyr ...
 SENSE=P0.22 CHARGE=P0.20 DISCHARGE=P0.24
-Five consecutive raw charge times every 2000 ms; -1=failed sample
-uptime=2102 ms batch=2 status=0 us=100,325,550,775,1000 moisture_pct=0,25,50,75,100 LED=heartbeat running
+10 raw charge times every 2000 ms; -1=failed sample; 2x IQR filter
+uptime=2210 ms batch=2 status=0 us=550,550,550,550,550,550,550,550,550,2000 valid=10 accepted=9 filter_status=0 average_us=550 moisture_pct=50 LED=heartbeat running
 ```
 
-`status=0` means all five measurements succeeded. A negative status indicates
+`status=0` means all ten measurements succeeded. A negative status indicates
 an error; each failed sample is `-1`, while successful samples remain available.
+`filter_status=0` means a filtered average is available, even if some individual
+measurements failed. `valid` excludes failures; `accepted` counts readings inside
+the IQR boundaries (zero if there were too few valid readings to filter).
 The existing driver prints details for discharge, pre-charge and timeout failures.
 If a batch overruns a deadline, missed deadlines are skipped rather than queued.
 A main-loop configuration failure is not saved for replay; reopen/reset with the

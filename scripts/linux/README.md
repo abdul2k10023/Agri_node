@@ -1,7 +1,8 @@
 # Linux moisture firmware scripts
 
 Run from the Agri_node checkout on the `sensor_debug` branch. This image prints
-five raw moisture charge times over USB every two seconds; it does not use
+ten raw moisture charge times, the 2 x IQR filtered average and one moisture
+percentage over USB every two seconds; it does not use
 OpenThread or radio communication. Measurement pins and logic are unchanged.
 
 ```bash
