@@ -262,9 +262,9 @@ are transmitted; individual raw readings and sample counts are not included.
 No periodic data is sent until the Pi opens a session. Data is unicast to the
 address and port that sent OPEN; there is no multicast telemetry.
 
-**Collector compatibility:** the separately maintained Pi collector and running
-service need a coordinated update before using this firmware. Its current DATA
-version 2 support alone is insufficient for the new version 2 handshake.
+**Collector compatibility:** the separately maintained Pi collector at `0c12a6c`
+supports this version 2 handshake and is deployed to the Pi service. It accepts
+only version 2 advertisements/control packets. Its behavior is:
 
 1. Accept SRP TXT `version=2` when resolving this firmware's service.
 2. Send `OPEN version=2 request=NUMBER`, without `interval_ms`.
@@ -282,13 +282,13 @@ version 2 support alone is insufficient for the new version 2 handshake.
 
 Keep DATA version 2 validation, duplicate handling, DATA_ACK, logs and systemd
 startup. The collector already supports `average_us` and `moisture_pct`; the
-DATA packet format is unchanged by the handshake update. To support older
-firmware too, select the handshake from each service's advertised TXT version
-rather than sending version 1 OPEN to a version 2 sensor. The experimental
-`sensor_node` branch still uses its own version 1 control handshake.
+DATA packet format is unchanged by the handshake update. Older advertisements
+and control packets are ignored; backward compatibility is not implemented.
+The experimental `sensor_node` branch still uses version 1 control and is not
+supported by this collector.
 
-This sensor-only change does not modify or deploy the Pi collector. After its
-matching code is updated, restart `sensor-collector.service` to load it.
+After future collector code updates, restart `sensor-collector.service` to load
+them. Flash the matching version 2 sensor firmware before expecting discovery.
 
 ### Moisture calculation
 

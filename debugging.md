@@ -158,7 +158,9 @@ the sensor's `SAMPLE_INTERVAL_MS`. The default remains five minutes; setting
 filtered average and percentage. Historical version 1 examples above remain a
 record of the earlier tests.
 
-The Pi collector needs a matching handshake update and a per-sensor missing-DATA
-deadline of announced interval plus two minutes. Its previously installed
-`fe42943` version supports DATA version 2 but still uses version 1 control and
-does not yet implement this change. See README for the required Pi modifications.
+The Pi collector was updated and deployed at `0c12a6c`: version 2-only SRP and
+control, per-sensor announced intervals, and a missing-DATA deadline of interval
+plus two minutes. All 19 protocol tests passed locally and on the Pi. Duplicate
+DATA and ACKs do not extend the report deadline. The boot-enabled system service
+was restarted. At deployment the Pi still advertised the sensor as version 1;
+the new sensor firmware must be flashed before the collector will discover it.
