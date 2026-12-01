@@ -5,8 +5,10 @@
 #include <inttypes.h>
 #include <string.h>
 #include <openthread.h>
+#include <openthread/error.h>
 #include <openthread/ip6.h>
 #include <openthread/link.h>
+#include <openthread/message.h>
 #include <openthread/srp_client.h>
 #include <openthread/thread.h>
 #include <openthread/udp.h>
@@ -68,6 +70,83 @@ static unsigned int attempts;
 static int64_t next_retry;
 static int64_t next_status;
 static bool terminal_was_open;
+
+/* Updated in OT context, copied under its mutex, printed outside its mutex. */
+static uint32_t srp_callback_count;
+static uint32_t srp_error_count;
+static otError srp_last_result;
+static otError srp_last_error;
+static int64_t srp_last_error_ms;
+
+struct srp_diagnostics {
+    otSockAddr server;
+    otSrpClientItemState host_state;
+    bool running;
+    bool auto_start;
+    bool auto_address;
+    unsigned int preferred_addresses;
+    unsigned int preferred_nonlocal_addresses;
+    uint16_t buffers_free;
+    uint16_t buffers_total;
+    uint16_t buffers_peak;
+    uint32_t callbacks;
+    uint32_t errors;
+    otError last_result;
+    otError last_error;
+    int64_t last_error_ms;
+};
+
+static void srp_update(otError error, const otSrpClientHostInfo *host,
+                       const otSrpClientService *services,
+                       const otSrpClientService *removed_services, void *context)
+{
+    ARG_UNUSED(host);
+    ARG_UNUSED(services);
+    ARG_UNUSED(removed_services);
+    ARG_UNUSED(context);
+
+    ++srp_callback_count;
+    srp_last_result = error;
+    if (error != OT_ERROR_NONE) {
+        ++srp_error_count;
+        srp_last_error = error;
+        srp_last_error_ms = k_uptime_get();
+    }
+}
+
+/* Caller holds the OT mutex. These queries do not change registration state. */
+static struct srp_diagnostics read_srp_diagnostics(void)
+{
+    const otSrpClientHostInfo *host = otSrpClientGetHostInfo(instance);
+    otBufferInfo buffers;
+    struct srp_diagnostics diag = {
+        .server = *otSrpClientGetServerAddress(instance),
+        .host_state = host->mState,
+        .running = otSrpClientIsRunning(instance),
+        .auto_start = otSrpClientIsAutoStartModeEnabled(instance),
+        .auto_address = host->mAutoAddress,
+        .callbacks = srp_callback_count,
+        .errors = srp_error_count,
+        .last_result = srp_last_result,
+        .last_error = srp_last_error,
+        .last_error_ms = srp_last_error_ms,
+    };
+
+    for (const otNetifAddress *addr = otIp6GetUnicastAddresses(instance);
+         addr != NULL; addr = addr->mNext) {
+        if (addr->mValid && addr->mPreferred) {
+            ++diag.preferred_addresses;
+            if (!otIp6IsLinkLocalUnicast(&addr->mAddress) && !addr->mMeshLocal) {
+                ++diag.preferred_nonlocal_addresses;
+            }
+        }
+    }
+    otMessageGetBufferInfo(instance, &buffers);
+    diag.buffers_free = buffers.mFreeBuffers;
+    diag.buffers_total = buffers.mTotalBuffers;
+    diag.buffers_peak = buffers.mMaxUsedBuffers;
+    return diag;
+}
 
 static void sensor_worker(void *a, void *b, void *c)
 {
@@ -239,6 +318,7 @@ int thread_comm_init(void)
         return -ENODEV;
     }
     openthread_mutex_lock();
+    otSrpClientSetCallback(instance, srp_update, NULL);
     const otExtAddress *address = otLinkGetExtendedAddress(instance);
     for (size_t i = 0; i < sizeof(address->m8); ++i) {
         snprintk(&node_id[i * 2], 3, "%02x", address->m8[i]);
@@ -275,10 +355,15 @@ void thread_comm_poll(bool terminal_open)
     otError send_error = OT_ERROR_NONE;
     otDeviceRole role;
     otSrpClientItemState srp_state;
+    bool report_status = terminal_open && (!terminal_was_open || now >= next_status);
+    struct srp_diagnostics diag;
 
     openthread_mutex_lock();
     role = otThreadGetDeviceRole(instance);
     srp_state = service.mState;
+    if (report_status) {
+        diag = read_srp_diagnostics();
+    }
     bool attached = role == OT_DEVICE_ROLE_CHILD;
     if (!attached || (active && now - last_contact >= SESSION_TIMEOUT_MS)) {
         active = false;
@@ -338,12 +423,27 @@ void thread_comm_poll(bool terminal_open)
         printk("Thread TX seq=%" PRIu32 " attempt=%u error=%d (awaiting DATA_ACK)\n",
                sequence, attempts, send_error);
     }
-    if (terminal_open && (!terminal_was_open || now >= next_status)) {
+    if (report_status) {
+        char server_address[OT_IP6_ADDRESS_STRING_SIZE];
+
+        otIp6AddressToString(&diag.server.mAddress, server_address, sizeof(server_address));
         printk("Thread node=%s role=%s state=%s SRP=%s host=%s dropped=%ld\n",
                node_id, otThreadDeviceRoleToString(role),
                active ? "SESSION_ACTIVE" : (attached ? "AVAILABLE" : "ATTACHING"),
                otSrpClientItemStateToString(srp_state), host_name,
                (long)atomic_get(&dropped_count));
+        printk("SRP diag: running=%d auto_start=%d server=[%s]:%u host_state=%s auto_address=%d\n",
+               diag.running, diag.auto_start, server_address, (unsigned int)diag.server.mPort,
+               otSrpClientItemStateToString(diag.host_state), diag.auto_address);
+        printk("SRP diag: preferred_addresses=%u preferred_nonlocal=%u OT_buffers_free=%u/%u peak_used=%u\n",
+               diag.preferred_addresses, diag.preferred_nonlocal_addresses,
+               (unsigned int)diag.buffers_free, (unsigned int)diag.buffers_total,
+               (unsigned int)diag.buffers_peak);
+        printk("SRP diag: callbacks=%" PRIu32 " errors=%" PRIu32 " last_result=%s last_error=%s error_uptime_ms=%" PRId64 "\n",
+               diag.callbacks, diag.errors,
+               diag.callbacks ? otThreadErrorToString(diag.last_result) : "not-yet",
+               diag.errors ? otThreadErrorToString(diag.last_error) : "none",
+               diag.last_error_ms);
         next_status = now + 10000;
     }
     terminal_was_open = terminal_open;
