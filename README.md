@@ -347,6 +347,10 @@ buffers do not establish that cryptographic operations have sufficient memory.
 Temporary detailed SRP diagnostics have been removed; the normal ten-second
 Thread status still reports the role, session state and SRP service state.
 
+See [debugging.md](debugging.md) for the earlier PSA insufficient-memory evidence,
+the Linux 8 KiB trial, the current 16 KiB setting, and historical versus current
+protocol verification.
+
 No build or radio/Pi integration test has been performed for this change. Build
 using the existing user-run workflow, then verify attachment, discovery,
 OPEN/OPEN_ACK, the first batch, acknowledgements, five-minute timing, retries and
