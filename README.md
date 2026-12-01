@@ -13,7 +13,7 @@ approximately two-second start-to-start deadlines. The first batch starts at
 boot. The LED toggles each batch. Sampling continues with the USB terminal
 closed; opening the terminal prints a fresh banner and subsequent batches.
 
-The measurement implementation in `moisture.c/.h` is unchanged:
+The GPIO measurement sequence is unchanged:
 
 | Signal | Nordic GPIO |
 | --- | --- |
@@ -24,7 +24,18 @@ The measurement implementation in `moisture.c/.h` is unchanged:
 Each sample retains the 20 ms discharge hold, 10 microsecond release delay,
 10,000 microsecond charge timeout and existing cycle-counter conversion. The
 five readings are collected together, not spaced two seconds apart. No
-averaging, calibration or percentage conversion is applied.
+averaging is applied. A separate conversion produces a percentage for each raw
+reading, without changing the raw values.
+
+Set `MOISTURE_DRY_US` and `MOISTURE_WET_US` in `firmware/src/moisture.h` to the
+charging times for a dry sensor in air (0%) and a sensor in water (100%). The
+current **100 us dry / 1,000 us wet are illustrative placeholders**, not measured
+calibration. Replace them and rebuild before interpreting percentages.
+
+The relative wetness formula is `100 * (reading - dry) / (wet - dry)`, with integer
+truncation and clamping to 0..100. Either endpoint ordering is supported. Failed
+readings or invalid endpoints (equal or negative) print `NA`. This is a relative
+wetness scale, not a measured soil water-content percentage.
 
 Example USB output (values are illustrative):
 
@@ -32,7 +43,7 @@ Example USB output (values are illustrative):
 Moist Node sensor debug: Zephyr ...
 SENSE=P0.22 CHARGE=P0.20 DISCHARGE=P0.24
 Five consecutive raw charge times every 2000 ms; -1=failed sample
-uptime=2102 ms batch=2 status=0 us=51,52,50,51,53 LED=heartbeat running
+uptime=2102 ms batch=2 status=0 us=100,325,550,775,1000 moisture_pct=0,25,50,75,100 LED=heartbeat running
 ```
 
 `status=0` means all five measurements succeeded. A negative status indicates
@@ -112,7 +123,7 @@ monitor before resetting/flashing. Use a USB data cable. The product string is
 
 ## Scope and validation
 
-Only the application/main loop, source list, configuration and documentation
+The application/main loop, source list, configuration, percentage helper and documentation
 changed. The source branch's sensor pin assignments, measurement sequence,
 timeouts and raw readings are preserved. USB/RTOS interrupts can still affect
 software timing; this branch is a debugging aid, not a timing calibration.

@@ -51,6 +51,8 @@ int main(void)
                 printk("SENSE=P0.22 CHARGE=P0.20 DISCHARGE=P0.24\n");
                 printk("Five consecutive raw charge times every %d ms; -1=failed sample\n",
                        SAMPLE_INTERVAL_MS);
+                printk("Provisional wetness endpoints: dry=%d us, wet=%d us\n",
+                       MOISTURE_DRY_US, MOISTURE_WET_US);
             }
         }
 
@@ -62,6 +64,16 @@ int main(void)
                    k_uptime_get(), batch, status);
             for (int i = 0; i < MOISTURE_SAMPLE_COUNT; ++i) {
                 printk("%s%" PRId64, i == 0 ? "" : ",", samples.elapsed_us[i]);
+            }
+            printk(" moisture_pct=");
+            for (int i = 0; i < MOISTURE_SAMPLE_COUNT; ++i) {
+                int percent = moisture_percent(samples.elapsed_us[i]);
+
+                if (percent < 0) {
+                    printk("%sNA", i == 0 ? "" : ",");
+                } else {
+                    printk("%s%d", i == 0 ? "" : ",", percent);
+                }
             }
             printk(" LED=%s\n", led_error < 0 ? "GPIO error" : "heartbeat running");
         }
