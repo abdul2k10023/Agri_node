@@ -29,7 +29,8 @@ struct received_message {
 
 struct sample_result {
     uint32_t session;
-    struct moisture_samples samples;
+    int64_t average_us;
+    int moisture_pct;
     int error;
 };
 
@@ -76,8 +77,24 @@ static void sensor_worker(void *a, void *b, void *c)
     ARG_UNUSED(b);
     ARG_UNUSED(c);
     for (;;) {
+        struct moisture_samples samples;
+        struct moisture_summary summary;
+
         k_msgq_get(&sample_requests, &result.session, K_FOREVER);
-        result.error = ping_moisture_sensor(&result.samples);
+        result.error = ping_moisture_sensor(&samples);
+        int filter_error = moisture_filter_average(&samples, &summary);
+        result.average_us = summary.average_us;
+        result.moisture_pct = -1;
+        if (filter_error < 0) {
+            result.error = filter_error;
+        } else {
+            int percent = moisture_percent(summary.average_us);
+            if (percent < 0) {
+                result.error = percent;
+            } else {
+                result.moisture_pct = percent;
+            }
+        }
         k_msgq_put(&sample_results, &result, K_FOREVER);
     }
 }
@@ -281,12 +298,10 @@ void thread_comm_poll(bool terminal_open)
             continue;
         }
         int length = snprintk(pending_payload, sizeof(pending_payload),
-            "DATA version=1 node=%s session=%" PRIu32 " seq=%" PRIu32
-            " status=%d us=%" PRId64 ",%" PRId64 ",%" PRId64 ",%" PRId64 ",%" PRId64,
+            "DATA version=2 node=%s session=%" PRIu32 " seq=%" PRIu32
+            " status=%d average_us=%" PRId64 " moisture_pct=%d",
             node_id, session_id, ++sequence, result.error,
-            result.samples.elapsed_us[0], result.samples.elapsed_us[1],
-            result.samples.elapsed_us[2], result.samples.elapsed_us[3],
-            result.samples.elapsed_us[4]);
+            result.average_us, result.moisture_pct);
         if (length < 0 || (size_t)length >= sizeof(pending_payload)) {
             pending = false;
             continue;
