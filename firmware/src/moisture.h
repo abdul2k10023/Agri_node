@@ -6,6 +6,7 @@
 #define MOISTURE_SAMPLE_COUNT 10
 /* Multiplier in tenths: 15 means 1.5 x IQR. */
 #define MOISTURE_IQR_MULTIPLIER_TENTHS 15
+#define MOISTURE_MIN_MARGIN_US 40
 #define MOISTURE_MIN_ACCEPTED 3
 
 /* Provisional endpoints, not measured calibration. Replace with sensor readings. */
@@ -25,7 +26,8 @@ struct moisture_summary {
 };
 
 /* Filter a sorted copy using median-of-halves quartiles (excluding the median
- * for odd counts). Requires at least MOISTURE_MIN_ACCEPTED valid and accepted
+ * for odd counts), with margin max(1.5 x IQR, MOISTURE_MIN_MARGIN_US).
+ * Requires at least MOISTURE_MIN_ACCEPTED valid and accepted
  * samples. Returns 0 on success; negative error otherwise. Raw data is retained.
  */
 int moisture_filter_average(const struct moisture_samples *samples,

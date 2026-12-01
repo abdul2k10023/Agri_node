@@ -30,12 +30,15 @@ one percentage. The original raw values are retained for logging.
 
 Q1 is the median of the lower half and Q3 the median of the upper half; for an
 odd valid count, the central reading is excluded from both halves. Boundaries
-are inclusive: `Q1 - 1.5 * (Q3 - Q1)` through `Q3 + 1.5 * (Q3 - Q1)`. With ten valid
+use `margin = max(1.5 * (Q3 - Q1), 40 us)`. Inclusive boundaries are
+`Q1 - margin` through `Q3 + margin`. Adjust `MOISTURE_MIN_MARGIN_US` in
+`moisture.h` to tune the minimum margin. With ten valid
 readings, Q1 is the third sorted value and Q3 the eighth. Failed readings do not
 participate. At least three valid readings are required to filter and at least
 three accepted readings to report an average; otherwise average/percentage are
 `NA`. Quartiles retain half-microsecond precision; the average truncates to whole
-microseconds. When IQR is zero, only readings equal to the quartiles are accepted.
+microseconds. The 40 us minimum applies whenever the IQR margin is below 40 us,
+including zero IQR. For Q1=Q3=640 us, readings from 600 through 680 us are accepted.
 Small batches can still miss outliers; inspect the raw logs when tuning.
 
 Set `MOISTURE_DRY_US` and `MOISTURE_WET_US` in `firmware/src/moisture.h` to the
@@ -54,6 +57,7 @@ Example USB output (illustrative, using dry=100 us and wet=1,000 us):
 Moist Node sensor debug: Zephyr ...
 SENSE=P0.22 CHARGE=P0.20 DISCHARGE=P0.24
 10 raw charge times every 2000 ms; -1=failed sample; 1.5x IQR filter
+Minimum IQR margin: 40 us
 uptime=2210 ms batch=2 status=0 us=550,550,550,550,550,550,550,550,550,2000 valid=10 accepted=9 filter_status=0 average_us=550 moisture_pct=50 LED=heartbeat running
 ```
 

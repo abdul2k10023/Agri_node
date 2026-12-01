@@ -53,6 +53,7 @@ int main(void)
                        MOISTURE_SAMPLE_COUNT, SAMPLE_INTERVAL_MS,
                        MOISTURE_IQR_MULTIPLIER_TENTHS / 10,
                        MOISTURE_IQR_MULTIPLIER_TENTHS % 10);
+                printk("Minimum IQR margin: %d us\n", MOISTURE_MIN_MARGIN_US);
                 printk("Provisional wetness endpoints: dry=%d us, wet=%d us\n",
                        MOISTURE_DRY_US, MOISTURE_WET_US);
             }

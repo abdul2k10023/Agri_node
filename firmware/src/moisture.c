@@ -57,8 +57,13 @@ int moisture_filter_average(const struct moisture_samples *samples,
     int64_t q3_twice = median_twice(sorted + summary->valid_count - half, half);
     int64_t iqr_twice = q3_twice - q1_twice;
     /* Scale by 20 to retain fractional boundaries with an integer multiplier. */
-    int64_t lower_scaled = 10 * q1_twice - MOISTURE_IQR_MULTIPLIER_TENTHS * iqr_twice;
-    int64_t upper_scaled = 10 * q3_twice + MOISTURE_IQR_MULTIPLIER_TENTHS * iqr_twice;
+    int64_t margin_scaled = MOISTURE_IQR_MULTIPLIER_TENTHS * iqr_twice;
+    int64_t minimum_margin_scaled = 20LL * MOISTURE_MIN_MARGIN_US;
+    if (margin_scaled < minimum_margin_scaled) {
+        margin_scaled = minimum_margin_scaled;
+    }
+    int64_t lower_scaled = 10 * q1_twice - margin_scaled;
+    int64_t upper_scaled = 10 * q3_twice + margin_scaled;
     int64_t sum = 0;
 
     for (int i = 0; i < summary->valid_count; ++i) {
