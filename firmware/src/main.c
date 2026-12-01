@@ -49,8 +49,10 @@ int main(void)
                 printk("Board: %s | UF2 application | USB console ready\n",
                        CONFIG_BOARD_TARGET);
                 printk("SENSE=P0.22 CHARGE=P0.20 DISCHARGE=P0.24\n");
-                printk("%d raw charge times every %d ms; -1=failed sample; %dx IQR filter\n",
-                       MOISTURE_SAMPLE_COUNT, SAMPLE_INTERVAL_MS, MOISTURE_IQR_MULTIPLIER);
+                printk("%d raw charge times every %d ms; -1=failed sample; %d.%dx IQR filter\n",
+                       MOISTURE_SAMPLE_COUNT, SAMPLE_INTERVAL_MS,
+                       MOISTURE_IQR_MULTIPLIER_TENTHS / 10,
+                       MOISTURE_IQR_MULTIPLIER_TENTHS % 10);
                 printk("Provisional wetness endpoints: dry=%d us, wet=%d us\n",
                        MOISTURE_DRY_US, MOISTURE_WET_US);
             }

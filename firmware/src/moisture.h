@@ -4,7 +4,8 @@
 #include <stdint.h>
 
 #define MOISTURE_SAMPLE_COUNT 10
-#define MOISTURE_IQR_MULTIPLIER 2
+/* Multiplier in tenths: 15 means 1.5 x IQR. */
+#define MOISTURE_IQR_MULTIPLIER_TENTHS 15
 #define MOISTURE_MIN_ACCEPTED 3
 
 /* Provisional endpoints, not measured calibration. Replace with sensor readings. */

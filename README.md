@@ -24,13 +24,13 @@ The GPIO measurement sequence is unchanged:
 Each sample retains the 20 ms discharge hold, 10 microsecond release delay,
 10,000 microsecond charge timeout and existing cycle-counter conversion. The
 ten readings are collected together, not spaced two seconds apart. Failed
-readings are excluded, then a sorted copy is filtered using 2 x IQR boundaries.
+readings are excluded, then a sorted copy is filtered using 1.5 x IQR boundaries.
 The accepted times are averaged, and only that final average is converted to
 one percentage. The original raw values are retained for logging.
 
 Q1 is the median of the lower half and Q3 the median of the upper half; for an
 odd valid count, the central reading is excluded from both halves. Boundaries
-are inclusive: `Q1 - 2 * (Q3 - Q1)` through `Q3 + 2 * (Q3 - Q1)`. With ten valid
+are inclusive: `Q1 - 1.5 * (Q3 - Q1)` through `Q3 + 1.5 * (Q3 - Q1)`. With ten valid
 readings, Q1 is the third sorted value and Q3 the eighth. Failed readings do not
 participate. At least three valid readings are required to filter and at least
 three accepted readings to report an average; otherwise average/percentage are
@@ -53,7 +53,7 @@ Example USB output (illustrative, using dry=100 us and wet=1,000 us):
 ```text
 Moist Node sensor debug: Zephyr ...
 SENSE=P0.22 CHARGE=P0.20 DISCHARGE=P0.24
-10 raw charge times every 2000 ms; -1=failed sample; 2x IQR filter
+10 raw charge times every 2000 ms; -1=failed sample; 1.5x IQR filter
 uptime=2210 ms batch=2 status=0 us=550,550,550,550,550,550,550,550,550,2000 valid=10 accepted=9 filter_status=0 average_us=550 moisture_pct=50 LED=heartbeat running
 ```
 
