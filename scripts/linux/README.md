@@ -1,6 +1,8 @@
 # Linux moisture firmware scripts
 
-Run from the Agri_node checkout on the `nrf_moisture_node` branch:
+Run from the Agri_node checkout on the `sensor_debug` branch. This image prints
+five raw moisture charge times over USB every two seconds; it does not use
+OpenThread or radio communication. Measurement pins and logic are unchanged.
 
 ```bash
 bash scripts/linux/install.sh
@@ -21,6 +23,8 @@ bash scripts/linux/monitor.sh --port /dev/ttyACM0
 ```
 
 Replace the example port with the device shown by the first monitor command.
-The UF2 image is at `build/linux/moisture/zephyr/zephyr.uf2`. Use
+The UF2 image is at `build/linux/moisture/zephyr/zephyr.uf2`. After switching
+from a networking branch, run `bash scripts/linux/build-clean.sh` once yourself
+to obtain a fresh debug-only build. Use
 `build-clean.sh` for a pristine build or `clean.sh` to remove that build
 directory.

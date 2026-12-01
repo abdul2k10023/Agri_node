@@ -8,7 +8,9 @@
 #include <zephyr/sys/util.h>
 #include <zephyr/version.h>
 
-#include "thread_comm.h"
+#include "moisture.h"
+
+#define SAMPLE_INTERVAL_MS 2000
 
 BUILD_ASSERT(DT_NODE_HAS_COMPAT(DT_CHOSEN(zephyr_console), zephyr_cdc_acm_uart),
              "This application requires a USB CDC ACM console");
@@ -19,7 +21,7 @@ int main(void)
 {
     const struct device *console = DEVICE_DT_GET(DT_CHOSEN(zephyr_console));
     bool terminal_was_open = false;
-    uint32_t ticks = 0;
+    uint32_t batch = 0;
 
     if (!gpio_is_ready_dt(&led)) {
         printk("LED controller is not ready\n");
@@ -33,36 +35,43 @@ int main(void)
         return err;
     }
 
-    int thread_error = thread_comm_init();
+    int64_t next_sample = k_uptime_get();
 
     for (;;) {
         uint32_t dtr = 0;
         bool terminal_open = device_is_ready(console) &&
             uart_line_ctrl_get(console, UART_LINE_CTRL_DTR, &dtr) == 0 && dtr;
 
-        err = gpio_pin_toggle_dt(&led);
+        int led_error = gpio_pin_toggle_dt(&led);
         if (terminal_open) {
             if (!terminal_was_open) {
-                printk("\nMoist Node: Zephyr %s\n", KERNEL_VERSION_STRING);
+                printk("\nMoist Node sensor debug: Zephyr %s\n", KERNEL_VERSION_STRING);
                 printk("Board: %s | UF2 application | USB console ready\n",
                        CONFIG_BOARD_TARGET);
-                printk("Thread child: _moisture._udp port 4242; waiting for OPEN\n");
-                if (thread_error != 0) {
-                    printk("Thread communication initialization failed: %d\n", thread_error);
-                }
-            }
-            if (ticks % 4U == 0U || !terminal_was_open) {
-                printk("uptime=%" PRId64 " ms, LED=%s\n", k_uptime_get(),
-                       err < 0 ? "GPIO error" : "heartbeat running");
+                printk("SENSE=P0.22 CHARGE=P0.20 DISCHARGE=P0.24\n");
+                printk("Five consecutive raw charge times every %d ms; -1=failed sample\n",
+                       SAMPLE_INTERVAL_MS);
             }
         }
 
-        if (thread_error == 0) {
-            thread_comm_poll(terminal_open);
+        struct moisture_samples samples;
+        int status = ping_moisture_sensor(&samples);
+        ++batch;
+        if (terminal_open) {
+            printk("uptime=%" PRId64 " ms batch=%" PRIu32 " status=%d us=",
+                   k_uptime_get(), batch, status);
+            for (int i = 0; i < MOISTURE_SAMPLE_COUNT; ++i) {
+                printk("%s%" PRId64, i == 0 ? "" : ",", samples.elapsed_us[i]);
+            }
+            printk(" LED=%s\n", led_error < 0 ? "GPIO error" : "heartbeat running");
         }
         terminal_was_open = terminal_open;
-        ++ticks;
-        k_sleep(K_MSEC(1000));
+        /* Fixed deadlines keep measurement duration out of the sampling interval. */
+        int64_t now = k_uptime_get();
+        do {
+            next_sample += SAMPLE_INTERVAL_MS;
+        } while (next_sample <= now);
+        k_sleep(K_MSEC(next_sample - now));
     }
 }
 
