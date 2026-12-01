@@ -337,43 +337,15 @@ The USB status displays ATTACHING, AVAILABLE or SESSION_ACTIVE. AVAILABLE means
 a Thread parent is attached, not that discovery registration has completed.
 Sampling and communication do not depend on an open USB terminal.
 
-### SRP diagnostics
+### SRP crypto heap
 
 `prj.conf` reserves a 16 KiB mbedTLS heap for SRP's ECDSA operations, increased
-from the previous generated 1 KiB default as a diagnostic trial for registration
-callbacks reporting `Failed`. This heap is separate from OpenThread's message
-buffers. The change needs a user-run rebuild/flash and registration test; it
-does not establish that heap exhaustion caused the failure.
-
-With a USB terminal open, each ten-second status report also prints an SRP
-snapshot. The first snapshot is printed when the terminal is opened. Rebuild
-and flash this branch yourself, then capture the `Thread node=...` line and all
-three following `SRP diag:` lines.
-
-- `running`, `auto_start`, `server`: whether the SRP client is running, whether
-  server auto-selection is enabled, and its selected IPv6 address/port. `[::]:0`
-  means the client is not running and has no current server address.
-- `host_state`, `auto_address`: host registration state and automatic host
-  address selection. The existing `SRP=` field is the service registration state.
-- `preferred_addresses`: valid, preferred local IPv6 addresses. `preferred_nonlocal`
-  excludes mesh-local and link-local addresses, indicating potential routable
-  addresses, not an exact list of addresses included in an SRP registration.
-- `OT_buffers_free=free/total`, `peak_used`: current OpenThread message-pool
-  availability and peak usage since initialization. These are not Zephyr heap
-  or stack measurements; free buffers at one instant do not rule out earlier
-  exhaustion. A value of 65535 means unknown for free/total.
-- `callbacks`, `errors`, `last_result`, `last_error`, `error_uptime_ms`: cumulative
-  SRP callback count, error callback count, latest result, latest error retained
-  even after a later success, and its uptime timestamp. `last_result=not-yet`
-  means no callback has occurred, not that registration succeeded. Callback
-  errors such as `NoBufs`, `ResponseTimeout`, or `Duplicated` help distinguish
-  buffer pressure, an unanswered request, or a name conflict. They do not prove
-  the underlying cause by themselves.
-
-The callback only saves counters/results. Snapshots are taken under the OT mutex
-and printed after releasing it; callbacks never print to USB. Diagnostic values
-are retained while the terminal is closed, until reboot. No registration resets,
-retry changes, dataset changes or extra radio messages are introduced.
+from the previous generated 1 KiB default after registration callbacks reported
+`Failed`. The user confirmed that increasing this heap restored operation.
+This crypto heap is separate from OpenThread's message-buffer pool; free message
+buffers do not establish that cryptographic operations have sufficient memory.
+Temporary detailed SRP diagnostics have been removed; the normal ten-second
+Thread status still reports the role, session state and SRP service state.
 
 No build or radio/Pi integration test has been performed for this change. Build
 using the existing user-run workflow, then verify attachment, discovery,
