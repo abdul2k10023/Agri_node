@@ -19,16 +19,14 @@ int moisture_percent(int64_t elapsed_us)
     const int64_t dry_us = MOISTURE_DRY_US;
     const int64_t wet_us = MOISTURE_WET_US;
 
-    if (elapsed_us < 0 || dry_us < 0 || wet_us < 0 || dry_us == wet_us) {
+    if (elapsed_us < 0 || dry_us < 0 || wet_us <= dry_us) {
         return -EINVAL;
     }
 
-    if ((wet_us > dry_us && elapsed_us <= dry_us) ||
-        (wet_us < dry_us && elapsed_us >= dry_us)) {
+    if (elapsed_us <= dry_us) {
         return 0;
     }
-    if ((wet_us > dry_us && elapsed_us >= wet_us) ||
-        (wet_us < dry_us && elapsed_us <= wet_us)) {
+    if (elapsed_us >= wet_us) {
         return 100;
     }
 

@@ -29,15 +29,15 @@ reading, without changing the raw values.
 
 Set `MOISTURE_DRY_US` and `MOISTURE_WET_US` in `firmware/src/moisture.h` to the
 charging times for a dry sensor in air (0%) and a sensor in water (100%). The
-current **100 us dry / 1,000 us wet are illustrative placeholders**, not measured
-calibration. Replace them and rebuild before interpreting percentages.
+endpoint values are configured in that header. Replace them with measured values
+and rebuild before interpreting percentages.
 
 The relative wetness formula is `100 * (reading - dry) / (wet - dry)`, with integer
-truncation and clamping to 0..100. Either endpoint ordering is supported. Failed
-readings or invalid endpoints (equal or negative) print `NA`. This is a relative
+truncation and clamping to 0..100. The wet endpoint must exceed the dry endpoint.
+Failed readings or invalid endpoints (negative dry, or wet <= dry) print `NA`. This is a relative
 wetness scale, not a measured soil water-content percentage.
 
-Example USB output (values are illustrative):
+Example USB output (illustrative, using dry=100 us and wet=1,000 us):
 
 ```text
 Moist Node sensor debug: Zephyr ...
