@@ -339,6 +339,12 @@ Sampling and communication do not depend on an open USB terminal.
 
 ### SRP diagnostics
 
+`prj.conf` reserves a 16 KiB mbedTLS heap for SRP's ECDSA operations, increased
+from the previous generated 1 KiB default as a diagnostic trial for registration
+callbacks reporting `Failed`. This heap is separate from OpenThread's message
+buffers. The change needs a user-run rebuild/flash and registration test; it
+does not establish that heap exhaustion caused the failure.
+
 With a USB terminal open, each ten-second status report also prints an SRP
 snapshot. The first snapshot is printed when the terminal is opened. Rebuild
 and flash this branch yourself, then capture the `Thread node=...` line and all
