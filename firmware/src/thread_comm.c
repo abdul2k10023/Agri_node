@@ -17,6 +17,7 @@
 
 #define COMM_PORT 4242
 #define PAYLOAD_SIZE 256
+/* Sensor-owned interval, announced to the collector in OPEN_ACK. */
 #define SAMPLE_INTERVAL_MS 300000U
 #define SESSION_TIMEOUT_MS 900000
 #define RETRY_MS 5000
@@ -43,7 +44,7 @@ static otUdpSocket socket;
 static char node_id[17];
 static char host_name[24];
 static const otDnsTxtEntry service_txt[] = {
-    { .mKey = "version", .mValue = (const uint8_t *)"1", .mValueLength = 1 },
+    { .mKey = "version", .mValue = (const uint8_t *)"2", .mValueLength = 1 },
 };
 static otSrpClientService service = {
     .mName = "_moisture._udp",
@@ -184,13 +185,10 @@ static void handle_message(const struct received_message *received, int64_t now)
 {
     const char *cursor = received->text;
     uint32_t request;
-    uint32_t interval;
     uint32_t session;
     uint32_t ack_sequence;
 
-    if (read_number(&cursor, "OPEN version=1 request=", &request) &&
-        read_number(&cursor, " interval_ms=", &interval) && *cursor == '\0' &&
-        interval == SAMPLE_INTERVAL_MS) {
+    if (read_number(&cursor, "OPEN version=2 request=", &request) && *cursor == '\0') {
         char reply[128];
 
         /* An active receiver owns the session until expiry. */
@@ -212,7 +210,7 @@ static void handle_message(const struct received_message *received, int64_t now)
         }
         last_contact = now;
         snprintk(reply, sizeof(reply),
-                 "OPEN_ACK version=1 request=%" PRIu32 " session=%" PRIu32
+                 "OPEN_ACK version=2 request=%" PRIu32 " session=%" PRIu32
                  " interval_ms=%u node=%s",
                  request_id, session_id, SAMPLE_INTERVAL_MS, node_id);
         (void)send_text(&peer, reply);

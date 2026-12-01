@@ -4,8 +4,8 @@
 
 Sections 1-4 preserve the debugging record copied from the Linux checkout at
 `9536f16`. Commit IDs in those sections belong to that checkout's local history;
-they are not all available in this repository's current branch history. Section 5
-records the current implementation and differences. The old DATA version 1
+they are not all available in this repository's current branch history. Sections 5-6
+record subsequent implementation changes and differences. The old DATA version 1
 example below is historical, not the current packet format.
 
 ## Setup
@@ -149,3 +149,16 @@ Before aligning the Linux PC's active branch with origin, preserve its original
 six commits on `backup/linux-srp-debug-20261201`. Keep the dependency directories
 and generated build outputs; rebuild the updated firmware explicitly before
 flashing, since old outputs can still contain the five-value protocol.
+## 6. Sensor-owned reporting interval
+
+The current `nrf_moisture_node` control handshake now uses version 2. SRP TXT
+advertises `version=2`, OPEN includes only a request ID, and OPEN_ACK announces
+the sensor's `SAMPLE_INTERVAL_MS`. The default remains five minutes; setting
+`120000U` on the sensor selects two minutes. DATA remains version 2 with the
+filtered average and percentage. Historical version 1 examples above remain a
+record of the earlier tests.
+
+The Pi collector needs a matching handshake update and a per-sensor missing-DATA
+deadline of announced interval plus two minutes. Its previously installed
+`fe42943` version supports DATA version 2 but still uses version 1 control and
+does not yet implement this change. See README for the required Pi modifications.

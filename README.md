@@ -199,7 +199,7 @@ Once attached, the node automatically locates an SRP server and registers:
 
 - Host/instance: `moist-<16 hexadecimal node ID>`.
 - Service: `_moisture._udp`, UDP port `4242`.
-- TXT: `version=1`.
+- TXT: `version=2` (sensor-owned reporting interval).
 - Addresses: automatically selected by OpenThread, including an OMR address
   when OTBR advertises a suitable prefix.
 
@@ -224,28 +224,31 @@ sequenceDiagram
     S->>B: Register _moisture._udp via SRP (port 4242)
     B-->>C: Publish DNS-SD via mDNS on wlan0 (IPv6 address and port)
     Note over S,C: Unicast IPv6 UDP via wpan0 and the Thread radio
-    C->>S: OPEN (five-minute interval)
-    S-->>C: OPEN_ACK (session ID)
+    C->>S: OPEN version 2 (request ID)
+    S-->>C: OPEN_ACK version 2 (session ID and sensor's interval)
     loop First batch after OPEN, then every five minutes
         S->>C: DATA version 2 (sequence, status, average time, percentage)
         C-->>S: DATA_ACK (session ID and sequence)
     end
 ```
 
-### Application protocol: version 1 control, version 2 DATA
+### Application protocol, version 2
 
 All packets are ASCII UDP datagrams without a terminating NUL or newline.
 Fields must be in the exact order shown, with one space between fields.
 Session, request and sequence fields are unsigned 32-bit integers. `status`,
-`average_us` and `moisture_pct` are signed integers. OPEN accepts only
-`interval_ms=300000`. SRP TXT `version=1` describes the unchanged control protocol;
-DATA now uses version 2.
+`average_us` and `moisture_pct` are signed integers. The sensor owns the reporting
+interval through `SAMPLE_INTERVAL_MS` in `firmware/src/thread_comm.c`, currently
+300000 ms (five minutes). OPEN carries no interval; OPEN_ACK announces the
+sensor's interval. To report every two minutes, set the sensor constant to
+`120000U` and rebuild/flash. A compatible collector learns the interval for each
+sensor without a matching hardcoded setting. DATA also uses version 2.
 
 The Pi binds one UDP socket and retains that same source address/port:
 
 ```text
-Pi -> sensor: OPEN version=1 request=42 interval_ms=300000
-sensor -> Pi: OPEN_ACK version=1 request=42 session=123 interval_ms=300000 node=0123456789abcdef
+Pi -> sensor: OPEN version=2 request=42
+sensor -> Pi: OPEN_ACK version=2 request=42 session=123 interval_ms=300000 node=0123456789abcdef
 sensor -> Pi: DATA version=2 node=0123456789abcdef session=123 seq=1 status=0 average_us=640 moisture_pct=42
 Pi -> sensor: DATA_ACK session=123 seq=1
 ```
@@ -259,14 +262,33 @@ are transmitted; individual raw readings and sample counts are not included.
 No periodic data is sent until the Pi opens a session. Data is unicast to the
 address and port that sent OPEN; there is no multicast telemetry.
 
-**Collector compatibility:** update the Pi collector parser to accept the exact
-DATA version 2 format above, replacing its five-value `us=` parser with signed
-`average_us` (>= -1) and `moisture_pct` (-1 or 0..100). Status must be <= 0;
-status 0 requires both values to be valid. An average of -1 requires percentage
--1. Preserve node/session/sequence validation, deduplication and DATA_ACK behavior.
-A collector supporting only DATA version 1 will reject these packets, causing
-retries and eventual drops. This firmware change does not update the separately
-maintained Pi collector repository or running Pi service.
+**Collector compatibility:** the separately maintained Pi collector and running
+service need a coordinated update before using this firmware. Its current DATA
+version 2 support alone is insufficient for the new version 2 handshake.
+
+1. Accept SRP TXT `version=2` when resolving this firmware's service.
+2. Send `OPEN version=2 request=NUMBER`, without `interval_ms`.
+3. Parse `OPEN_ACK version=2`, capture its `interval_ms`, validate a supported
+   positive interval (for example 1000..600000 ms), and store it per sensor
+   session after validating the peer, node, request and session ID.
+4. Replace the fixed eleven-minute missing-DATA timeout with the announced
+   interval plus 120000 ms (two minutes). Five-minute reporting then gets a
+   seven-minute timeout; two-minute reporting gets four minutes. Measure the
+   deadline from the last accepted DATA, with OPEN_ACK as the initial baseline;
+   repeated ACKs must not keep extending a deadline when DATA is missing.
+5. On timeout, retry the same OPEN every five seconds until acknowledged. A
+   rebooted sensor creates a new session and sends its first fresh batch after
+   OPEN; an identical OPEN in an existing session does not reset its schedule.
+
+Keep DATA version 2 validation, duplicate handling, DATA_ACK, logs and systemd
+startup. The collector already supports `average_us` and `moisture_pct`; the
+DATA packet format is unchanged by the handshake update. To support older
+firmware too, select the handshake from each service's advertised TXT version
+rather than sending version 1 OPEN to a version 2 sensor. The experimental
+`sensor_node` branch still uses its own version 1 control handshake.
+
+This sensor-only change does not modify or deploy the Pi collector. After its
+matching code is updated, restart `sensor-collector.service` to load it.
 
 ### Moisture calculation
 
