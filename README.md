@@ -41,6 +41,29 @@ microseconds. The 40 us minimum applies whenever the IQR margin is below 40 us,
 including zero IQR. For Q1=Q3=640 us, readings from 600 through 680 us are accepted.
 Small batches can still miss outliers; inspect the raw logs when tuning.
 
+### Calculation example and response
+
+For `610,610,640,640,640,640,640,640,671,671`, Q1 and Q3 are both
+640 us. IQR is zero, so the 40 us minimum gives inclusive boundaries of
+600..680 us. All ten readings survive; the integer average is 640 us. With
+dry=30 us and wet=1450 us, the percentage is
+`100 * (640 - 30) / (1450 - 30) = 42` after integer truncation.
+An isolated 900 us reading would be rejected if those quartiles stay at 640 us.
+
+For the sorted batch `946,946,1037,1037,1129,1190,1281,1342,1525,1892`,
+Q1=1037 us, Q3=1342 us and IQR=305 us. The margin is 457.5 us, so the
+boundaries are 579.5..1799.5 us. The 1892 us reading is rejected; the nine
+remaining values average to 1159 us, which gives 79% with the current endpoints.
+
+Filtering is independent for each batch; previous averages are not reused.
+An isolated spike may be rejected, while a sustained change affecting most
+samples shifts the quartiles and can appear in the next result. A change during
+a batch may be averaged or partly rejected. The two-second schedule sets the
+reporting cadence; the filter adds no deliberate delay. It cannot distinguish a
+brief real moisture change from electrical interference. The minimum margin
+keeps normal small variations when IQR is small; normal 1.5 x IQR filtering
+applies whenever its margin is at least 40 us.
+
 Set `MOISTURE_DRY_US` and `MOISTURE_WET_US` in `firmware/src/moisture.h` to the
 charging times for a dry sensor in air (0%) and a sensor in water (100%). The
 endpoint values are configured in that header. Replace them with measured values
