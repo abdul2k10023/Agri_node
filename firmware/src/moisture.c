@@ -14,6 +14,91 @@
 #define DISCHARGE_HOLD_MS  20
 static const struct device *const gpio_port = DEVICE_DT_GET(DT_NODELABEL(gpio0));
 
+/* Twice the median preserves half-microsecond quartiles without floating point. */
+static int64_t median_twice(const int64_t *sorted, int count)
+{
+    if (count % 2 != 0) {
+        return 2 * sorted[count / 2];
+    }
+    return sorted[count / 2 - 1] + sorted[count / 2];
+}
+
+int moisture_filter_average(const struct moisture_samples *samples,
+                            struct moisture_summary *summary)
+{
+    if (summary == NULL) {
+        return -EINVAL;
+    }
+    *summary = (struct moisture_summary){ .average_us = -1 };
+    if (samples == NULL) {
+        return -EINVAL;
+    }
+
+    int64_t sorted[MOISTURE_SAMPLE_COUNT];
+    for (int i = 0; i < MOISTURE_SAMPLE_COUNT; ++i) {
+        int64_t value = samples->elapsed_us[i];
+        if (value < 0) {
+            continue;
+        }
+        int pos = summary->valid_count;
+        while (pos > 0 && sorted[pos - 1] > value) {
+            sorted[pos] = sorted[pos - 1];
+            --pos;
+        }
+        sorted[pos] = value;
+        ++summary->valid_count;
+    }
+    if (summary->valid_count < MOISTURE_MIN_ACCEPTED) {
+        return -ENODATA;
+    }
+
+    int half = summary->valid_count / 2;
+    int64_t q1_twice = median_twice(sorted, half);
+    int64_t q3_twice = median_twice(sorted + summary->valid_count - half, half);
+    int64_t iqr_twice = q3_twice - q1_twice;
+    /* Scale by 20 to retain fractional boundaries with an integer multiplier. */
+    int64_t margin_scaled = MOISTURE_IQR_MULTIPLIER_TENTHS * iqr_twice;
+    int64_t minimum_margin_scaled = 20LL * MOISTURE_MIN_MARGIN_US;
+    if (margin_scaled < minimum_margin_scaled) {
+        margin_scaled = minimum_margin_scaled;
+    }
+    int64_t lower_scaled = 10 * q1_twice - margin_scaled;
+    int64_t upper_scaled = 10 * q3_twice + margin_scaled;
+    int64_t sum = 0;
+
+    for (int i = 0; i < summary->valid_count; ++i) {
+        int64_t value_scaled = 20 * sorted[i];
+        if (value_scaled >= lower_scaled && value_scaled <= upper_scaled) {
+            sum += sorted[i];
+            ++summary->accepted_count;
+        }
+    }
+    if (summary->accepted_count < MOISTURE_MIN_ACCEPTED) {
+        return -ENODATA;
+    }
+    summary->average_us = sum / summary->accepted_count;
+    return 0;
+}
+
+int moisture_percent(int64_t elapsed_us)
+{
+    const int64_t dry_us = MOISTURE_DRY_US;
+    const int64_t wet_us = MOISTURE_WET_US;
+
+    if (elapsed_us < 0 || dry_us < 0 || wet_us <= dry_us) {
+        return -EINVAL;
+    }
+
+    if (elapsed_us <= dry_us) {
+        return 0;
+    }
+    if (elapsed_us >= wet_us) {
+        return 100;
+    }
+
+    return (int)(100 * (elapsed_us - dry_us) / (wet_us - dry_us));
+}
+
 
 static int64_t measure_sensor_us(void)
 {

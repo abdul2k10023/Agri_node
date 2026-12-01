@@ -4,7 +4,6 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
-#include "moisture.h"
 
 /* Bounded decimal parsing shared by sender and receiver. */
 static inline bool read_number(const char **cursor, const char *prefix, uint32_t *value)
@@ -87,26 +86,31 @@ struct sensor_packet {
     uint32_t session;
     uint32_t sequence;
     int64_t status;
-    struct moisture_samples samples;
+    int64_t average_us;
+    int64_t moisture_pct;
 };
 
 static inline bool read_data(const char *text, struct sensor_packet *packet)
 {
     const char *p = text;
-    if (!read_node(&p, "DATA version=1 node=", packet->node) ||
+    if (!read_node(&p, "DATA version=2 node=", packet->node) ||
         !read_number(&p, " session=", &packet->session) ||
         !read_number(&p, " seq=", &packet->sequence) ||
         !read_signed(&p, " status=", &packet->status) ||
         packet->status < INT32_MIN || packet->status > 0) {
         return false;
     }
-    for (unsigned int i = 0; i < MOISTURE_SAMPLE_COUNT; ++i) {
-        if (!read_signed(&p, i == 0 ? " us=" : ",", &packet->samples.elapsed_us[i]) ||
-            packet->samples.elapsed_us[i] < -1) {
-            return false;
-        }
+    if (!read_signed(&p, " average_us=", &packet->average_us) ||
+        packet->average_us < -1 ||
+        !read_signed(&p, " moisture_pct=", &packet->moisture_pct) ||
+        packet->moisture_pct < -1 || packet->moisture_pct > 100) {
+        return false;
     }
-    return *p == '\0';
+    /* A failed average cannot have a percentage. Successful status needs both. */
+    return *p == '\0' &&
+           (packet->average_us != -1 || packet->moisture_pct == -1) &&
+           (packet->status != 0 ||
+            (packet->average_us >= 0 && packet->moisture_pct >= 0));
 }
 
 #endif
