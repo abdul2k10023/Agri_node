@@ -21,7 +21,8 @@ The GPIO measurement sequence is unchanged:
 | CHARGE output | P0.20 |
 | DISCHARGE output | P0.24 |
 
-Each sample retains the 20 ms discharge hold, 10 microsecond release delay,
+Each sample uses a 100 ms discharge hold (increased from 20 ms for a discharge
+comparison trial), the unchanged 10 microsecond release delay,
 10,000 microsecond charge timeout and existing cycle-counter conversion. The
 ten readings are collected together, not spaced two seconds apart. Failed
 readings are excluded, then a sorted copy is filtered using 1.5 x IQR boundaries.
