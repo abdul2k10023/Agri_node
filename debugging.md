@@ -1,6 +1,6 @@
 # Agri_node debugging log
 
-2026-11-29 to 2026-12-01
+2026-11-29 to 2026-12-02
 
 Sections 1-4 preserve the debugging record copied from the Linux checkout at
 `9536f16`. Commit IDs in those sections belong to that checkout's local history;
@@ -164,3 +164,119 @@ plus two minutes. All 19 protocol tests passed locally and on the Pi. Duplicate
 DATA and ACKs do not extend the report deadline. The boot-enabled system service
 was restarted. At deployment the Pi still advertised the sensor as version 1;
 the new sensor firmware must be flashed before the collector will discover it.
+
+## 7. Repeating high/low charge-time pattern (2026-12-02, unresolved)
+
+The user flashed `sensor_debug` and supplied batches 5..45, approximately
+8.6..88.6 seconds uptime. It collects ten consecutive measurements every two
+seconds, using 1.5 x IQR filtering with a 40 us minimum margin. All supplied
+batches report acquisition and filter status 0. Sensor position, moisture
+stability, power source and wiring conditions were not specified at analysis
+time; actual moisture must be held constant to interpret this as measurement
+error. This debug image has networking and Bluetooth disabled.
+
+Observed raw readings span 640..1556 us. Filtered averages span 789..1116 us,
+corresponding to 53..76% with provisional dry=30 us and wet=1450 us. The spread
+is present before percentage conversion. There are broad high groups near
+24.6, 58.6 and 86.6 seconds, with low groups between them; this is a repeating
+pattern, not a demonstrated exact period or a confirmed sinusoid.
+
+Representative supplied batches (raw times in original acquisition order):
+
+| Batch | Uptime ms | Raw us | Accepted | Average us |
+| --- | --- | --- | --- | --- |
+| 7 | 12592 | 946,885,793,823,823,823,823,762,732,823 | 7 | 810 |
+| 9 | 16593 | 1495,1129,946,946,854,793,823,823,823,854 | 9 | 887 |
+| 13 | 24594 | 976,1159,1190,1220,1190,1525,1159,946,946,854 | 10 | 1116 |
+| 20 | 38591 | 946,854,793,823,823,823,823,732,701,793 | 7 | 818 |
+| 30 | 58595 | 976,1098,1190,1190,1190,1098,1434,1007,946,885 | 10 | 1101 |
+| 38 | 74591 | 946,854,823,823,793,793,823,762,671,762 | 9 | 789 |
+| 44 | 86594 | 1098,1190,1190,1190,1525,1220,946,946,854,793 | 10 | 1095 |
+
+### Confirmed timer-resolution limitation
+
+The inspected debug build's `build/zephyr/.config` (2026-12-02) contains:
+
+```ini
+CONFIG_SYS_CLOCK_HW_CYCLES_PER_SEC=32768
+CONFIG_SYS_CLOCK_TICKS_PER_SEC=32768
+CONFIG_NRF_RTC_TIMER=y
+CONFIG_CLOCK_CONTROL_NRF_K32SRC_XTAL=y
+```
+
+`measure_sensor_us()` uses `k_cycle_get_32()` and `k_cyc_to_us_floor64()`.
+In the pinned Zephyr driver, `deps/zephyr/drivers/timer/nrf_rtc_timer.c`,
+`sys_clock_cycle_get_32()` returns `z_nrf_rtc_timer_read()`. This is the RTC
+counter, not a 64 MHz CPU cycle counter. Its step is
+`1000000 / 32768 = 30.517578125 us`; conversion to integer microseconds does not
+increase the underlying resolution. Examples match this exactly:
+
+| Counter ticks | Floored microseconds |
+| --- | --- |
+| 27 | 823 |
+| 32 | 976 |
+| 39 | 1190 |
+| 50 | 1525 |
+
+This explains the 30/31 us quantization. It does not by itself explain a
+several-hundred-microsecond repeating excursion. No evidence currently ties
+this issue to the SRP crypto heap fixed earlier.
+
+### Hypotheses, not yet established causes
+
+- Periodic electrical pickup on the high-impedance sensing node, supply noise,
+  or a beat/alias between interference and sampling. The code charges through
+  a stated 1 Mohm resistor and holds discharge for 20 ms, close to a 50 Hz
+  mains period. This makes mains coupling worth testing, but the log is not
+  sufficient to identify 50/60 Hz or assign an interference frequency.
+- Interactions between repeated charging, baseline recovery, leakage, wiring,
+  and the GPIO input's threshold. Reading LOW before charging is not a
+  measurement proving that the capacitor voltage has reached zero.
+- Software polling can detect the HIGH transition late if interrupted. GPIO
+  charging and the timestamp are also separate software operations. Neither
+  interrupt timing nor its contribution to this pattern has been measured.
+
+IQR sorts each batch and treats the middle spread as normal. If many samples
+move together, Q1/Q3 and the acceptance range move too; batch 13 accepts all
+ten readings despite its elevated average. The 40 us minimum margin only
+avoids rejecting normal nearby quantized readings when IQR is small. A tighter
+IQR multiplier or a moving average could hide this pattern without determining
+the correct physical reading, and smoothing adds lag. A mains notch filter
+would require an established interference frequency and actual sample timing.
+
+### Proposed investigation and improvements (not implemented)
+
+1. Hold moisture, sensor position and lead placement constant. Record the power
+   source and whether touching/moving leads changes the pattern. Compare a
+   low-noise/battery-powered setup with PC USB while retaining a way to log.
+2. Substitute a stable reference capacitor for the probe, ideally with short
+   leads and a charge time similar to the probe. A remaining pattern points
+   toward the measurement circuit, supply or timing rather than changing soil.
+   A multimeter reading alone will not reveal a fast charging waveform.
+3. Use a scope to observe CHARGE, SENSE and discharge/release timing, the initial
+   capacitor voltage, supply ripple, and any periodic voltage at SENSE. Prefer
+   a low-capacitance probe because probing a 1 Mohm node can alter the result.
+4. Replace RTC-based charge timing with a dedicated high-frequency TIMER, for
+   example 1 MHz, after checking ownership/conflicts. Keep Zephyr's RTC for
+   scheduling; changing tick-rate/conversion macros alone does not improve the
+   measurement clock. A later GPIOTE/PPI-to-TIMER capture can reduce software
+   edge-detection latency while preserving the existing SENSE pin. Better
+   timing fixes quantization/latency, not analog interference by itself.
+5. Test a controlled change to sample spacing or discharge duration and compare
+   the pattern. The existing 20 ms hold is already much longer than the observed
+   charge times; do not assume extending it is the cure without checking the
+   discharge path. Shorter/shielded leads, sound grounding and decoupling may
+   be needed if scope/power tests identify interference.
+6. If a repeatable analog threshold is needed, consider an external comparator
+   or the nRF52840 COMP peripheral. Internal COMP needs an AIN-capable input;
+   the current P0.22 SENSE pin cannot simply be reused for it. This would be a
+   separate hardware/pin decision. Re-measure calibration endpoints after any
+   timing/threshold/charging change.
+
+Only this documentation was changed for this investigation. No firmware,
+filter, pins, charging delays or dependencies were changed, and no builds or
+new hardware measurements were run. The issue remains open.
+
+References: [Zephyr kernel timing](https://docs.zephyrproject.org/latest/kernel/services/timing/clocks.html),
+[nRF52840 TIMER](https://docs.nordicsemi.com/r/bundle/ps_nrf52840/page/timer.html),
+and [nRF52840 COMP](https://docs.nordicsemi.com/r/bundle/ps_nrf52840/page/comp.html).
