@@ -347,3 +347,22 @@ Next tests, with no implementation changes yet:
    high-resolution TIMER can separate probe/environment effects from timing.
 
 No sensor code, calibration, filter, delay or build was changed for this entry.
+
+## 9. Longer-discharge comparison trial (2026-12-02, results pending)
+
+At the user's request, `sensor_debug` commit `b026e12` increases only
+`DISCHARGE_HOLD_MS` from 20 ms to 100 ms in `firmware/src/moisture.c`.
+The release delay remains 10 us, ten samples are collected per batch, the
+IQR/minimum-margin filter and calibration are unchanged, and batches still use
+two-second start-to-start deadlines. Ten discharge holds now total about one
+second per batch instead of 200 ms, plus charging and other overhead.
+
+Compare full-water readings under the same depth, position, power and wiring
+conditions as section 8. Record raw readings, accepted counts and average drift.
+Reduced drift would support further investigation of discharge/recovery, but
+would not alone prove incomplete discharge: the longer interval also changes
+the phases at which interference is sampled. No improvement would likewise
+not establish a zero-volt baseline without voltage measurements.
+
+This trial is confined to `sensor_debug`; network firmware branches retain
+their 20 ms discharge hold. No build or new hardware test was run by the agent.
