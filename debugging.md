@@ -432,3 +432,68 @@ keeping probe depth, position, leads, water and power constant. Network DATA
 contains only the filtered average and percentage, so those logs alone cannot
 show individual raw outliers or accepted counts. Results remain pending; no
 build or overnight test was run by the agent.
+
+## 12. Broad variation returns in soil (2026-12-02, unresolved)
+
+After the 100 ms discharge trial, the user supplied a two-second debug-console
+trace (batches 138..219, approximately 275..437 seconds uptime) and reported
+that the high/low pattern returns on placing the probe in soil. This is debug
+raw output, not the five-minute overnight network log. A separate firmware
+build identifier and physical test conditions were not included. Both current
+sensor branches have a 100 ms hold, but the log alone does not establish the
+flashed setting.
+
+Filtered averages span 892..1433 us (60..98% under the provisional endpoints).
+Outside the large excursion group at batches 155..160, averages still range
+915..1256 us. Raw readings span 427..5004 us. All supplied acquisition/filter
+statuses are zero: the GPIO reached HIGH within the configured timeout, which
+does not establish the physical accuracy of those readings.
+
+Examples of ordered variation and filter behavior:
+
+- Batch 139: `1678,1251,1068,1068,946,946,946,946,946,885`; nine accepted,
+  average 1000 us.
+- Batch 142: `1251,1312,1312,1342,1708,1312,1098,1068,976,915`; nine
+  accepted, average 1176 us. An elevated feature moves through sample positions
+  across successive batches, consistent with a time-dependent disturbance.
+- Batch 156: `1251,3204,5004,1159,1037,793,701,732,732,732`; eight accepted,
+  average 892 us. The two large values are excluded.
+- Batch 159: `732,549,488,427,671,1007,1434,2044,1953,3631`; all ten accepted,
+  average 1293 us. Sorted Q1=549 and Q3=1953 give IQR=1404 and margin=2106 us;
+  bounds -1557..4059 include 3631 us. This illustrates the limitation of a
+  within-batch IQR filter when much of the batch has a broad distribution.
+
+The longer discharge did not universally remove the variation. The steadier
+full-water segment must not be generalized into proof that the original issue
+was fixed or that incomplete discharge was the sole cause. Soil/contact,
+ground-reference or electrical-coupling changes are hypotheses, not established
+causes. The 100 ms hold also changes sampling phases and does not prove a
+zero-volt baseline. Residual charge, periodic pickup and timing effects still
+need controlled tests. High-resolution timing would remove RTC quantization,
+but it cannot by itself eliminate an analog disturbance of this magnitude.
+
+The user clarified that the probe was not touched during the supplied readings
+and provided an extended trace through batch 219. Persistent variation therefore
+cannot simply be attributed to handling. Physical moisture/power/grounding were
+not independently measured. Accepted counts in the extended trace span 6..10.
+
+A particularly strong repeat occurs at batches 188 (375378 ms) and 200
+(399378 ms), 24 seconds apart. Both have exactly the same raw sequence:
+`1251,1159,1525,1068,1007,1007,946,946,946,946`, with nine accepted and average
+1030 us. Other nearby traces have similar shapes with small changes. This
+supports a periodic disturbance or repeatable acquisition interaction rather
+than purely isolated random outliers. It does not establish a fixed frequency,
+mains origin or purely software cause; RTC quantization also makes exact value
+matches more likely. The earlier conclusion that 100 ms universally stabilizes
+the sensor is not supported by this longer soil test.
+
+Next controls: hold depth/soil/lead placement and supply fixed after releasing
+the probe, record exactly when it is touched/moved, then substitute a stable
+reference capacitor and compare power/grounding conditions. Use a scope to
+measure discharge baseline and the charging ramp before choosing more filtering
+or further discharge changes. Do not select a soil-specific threshold or reject
+all readings above the provisional wet endpoint; doing so could hide a real
+signal or a circuit problem.
+
+Only documentation changed for this update. No build, filter, GPIO, calibration
+or timing changes were made.
