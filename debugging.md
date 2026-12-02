@@ -280,3 +280,70 @@ new hardware measurements were run. The issue remains open.
 References: [Zephyr kernel timing](https://docs.zephyrproject.org/latest/kernel/services/timing/clocks.html),
 [nRF52840 TIMER](https://docs.nordicsemi.com/r/bundle/ps_nrf52840/page/timer.html),
 and [nRF52840 COMP](https://docs.nordicsemi.com/r/bundle/ps_nrf52840/page/comp.html).
+
+## 8. Full-water probe test (2026-12-02, investigation continues)
+
+The user reported placing the capacitive probe completely in water and provided
+`sensor_debug` batches 4969..5023. The acquisition setup is still ten raw charge
+times every two seconds, 1.5 x IQR, minimum margin 40 us, provisional dry=30 us
+and wet=1450 us. All supplied batches have acquisition/filter status 0. The
+exact immersion time, power source, water conditions and whether only the
+insulated sensing area was immersed were not established.
+
+| Batch | Uptime ms | Accepted | Filtered average us | Relative percent |
+| --- | --- | --- | --- | --- |
+| 4969 | 9936595 | 10 | 1012 | 69 |
+| 4971 | 9940590 | 10 | 689 | 46 |
+| 4973 | 9944593 | 10 | 954 | 65 |
+| 4974 | 9946597 | 10 | 1372 | 94 |
+| 4975 | 9948597 | 10 | 1375 | 94 |
+| 4990 | 9978597 | 10 | 1394 | 96 |
+| 4992 | 9982597 | 7 | 1394 | 96 |
+| 5000 | 9998597 | 10 | 1372 | 94 |
+| 5010 | 10018597 | 10 | 1351 | 93 |
+| 5016 | 10030596 | 10 | 1320 | 90 |
+| 5023 | 10044597 | 10 | 1339 | 92 |
+
+After batch 4974, a roughly 98-second segment has averages 1320..1394 us
+(90..96%), compared with the earlier log's repeated 789..1116 us swings.
+It reaches 1394 us, then gradually trends lower, with smaller fluctuations.
+The full-water trace is substantially more stable over this segment, but it
+has not reached a proven steady baseline. The first batches may contain an
+immersion/settling transition; without the immersion timestamp they cannot be
+classified confidently as such.
+
+Most later batches accept all ten samples, yet the average still drifts. For
+example, batch 4974 contains
+`1403,1403,1342,1342,1342,1342,1312,1373,1403,1464` (average 1372 us), while
+batch 5016 contains
+`1281,1281,1281,1251,1281,1312,1373,1373,1373,1403` (average 1320 us).
+The 30/31 us quantization remains. A multi-sample shift is not an isolated
+outlier, so further tightening IQR is not justified by this evidence alone.
+
+The result is consistent with the signal being affected by the probe's physical
+environment, settling, leakage or electrical coupling, but does not identify
+which. Full immersion can change more than capacitance, especially grounding
+and leakage paths. Water contacting unsealed pads/connectors/electronics would
+introduce another variable; it must not be interpreted purely as capacitance.
+This observation does not prove or rule out incomplete discharge. A LOW SENSE
+value establishes a digital threshold state, not a measured zero-volt baseline.
+
+The displayed 90..96% is not evidence that water is only partly wet. It is the
+linear result of provisional endpoints. For example,
+`100 * (1372 - 30) / (1450 - 30)` truncates to 94%. Do not replace the wet
+endpoint from one transient peak or average before resolving timing/stability.
+
+Next tests, with no implementation changes yet:
+
+1. Keep depth, probe position, leads, water and power constant for several minutes;
+   note the exact time of moving into/out of water. Confirm which portions are
+   waterproof and immersed. Look for settling versus a repeating cycle.
+2. Compare the existing 20 ms discharge hold with a 100 ms hold, leaving release
+   delay and the two-second batch interval unchanged. Separately test release
+   delay only if needed. Timing changes also change interference sampling, so
+   improvement alone would not prove discharge was incomplete.
+3. Use a scope to check capacitor baseline during discharge and any recovery
+   during the 10 us release delay. A fixed reference capacitor and the proposed
+   high-resolution TIMER can separate probe/environment effects from timing.
+
+No sensor code, calibration, filter, delay or build was changed for this entry.
