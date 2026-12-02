@@ -337,7 +337,7 @@ Authenticated application transport and production commissioning are future work
 A dedicated Zephyr thread waits for measurement requests. The first batch is
 requested immediately after a valid OPEN. Subsequent batches are scheduled at
 five-minute uptime deadlines, with about one-second polling granularity. Each
-batch contains ten consecutive measurements, retaining the existing 20 ms
+batch contains ten consecutive measurements, using a 100 ms
 discharge and 10 microsecond release delay for each sample. No extra five-minute
 wait is inserted between the ten samples. Filtering and conversion run in the
 sensor worker before results are queued for communication.

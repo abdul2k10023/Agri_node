@@ -411,3 +411,24 @@ counter, separately from any decision on filtering or calibration.
 
 No additional source/configuration changes or builds were made for this entry.
 The 100 ms hold remains confined to `sensor_debug`; network branches are unchanged.
+
+## 11. Network-node overnight trial (2026-12-02, results pending)
+
+At the user's request, the 100 ms discharge hold is now also applied to
+`nrf_moisture_node` in `firmware/src/moisture.c`. Sections 9-10 describe the
+earlier debug-only scope; this entry supersedes that scope for the network node.
+The experimental `sensor_node` branch remains unchanged at 20 ms.
+
+Only the discharge hold changes from 20 ms to 100 ms. The 10 us release delay,
+ten-sample batch, IQR filter/minimum margin, calibration endpoints, 10 ms charge
+timeout, sensor-owned reporting interval, handshake and retries are unchanged.
+Ten discharge holds take about one second per batch instead of 200 ms; the
+five-minute start-to-start reporting schedule remains intact. No collector
+change is required.
+
+The user will build/flash and collect overnight readings. Compare long-term
+average/percentage drift, failed batches and any repeated waveform while
+keeping probe depth, position, leads, water and power constant. Network DATA
+contains only the filtered average and percentage, so those logs alone cannot
+show individual raw outliers or accepted counts. Results remain pending; no
+build or overnight test was run by the agent.
