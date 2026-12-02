@@ -366,3 +366,48 @@ not establish a zero-volt baseline without voltage measurements.
 
 This trial is confined to `sensor_debug`; network firmware branches retain
 their 20 ms discharge hold. No build or new hardware test was run by the agent.
+
+## 10. Reported 100 ms discharge results (2026-12-02)
+
+The user supplied `sensor_debug` batches 4..39 after the 100 ms discharge trial,
+approximately 7.38..77.38 seconds uptime. This follows the full-water test;
+whether all physical/power conditions remained identical was not independently
+verified. The final line is truncated after `moisture_`, but its average and
+accepted count are visible. All visible acquisition/filter statuses are zero.
+
+Across these 36 batches, filtered averages span 1315..1345 us (30 us
+peak-to-peak), versus 1320..1394 us (74 us peak-to-peak) in the earlier full-water
+post-transition segment. These are different-length observation windows and
+not a controlled statistical comparison. The displayed percentages are 90..92%
+in the complete lines. Accepted counts range from 8 to 10. Raw values span
+1220..1434 us and retain the RTC's 30/31 us quantization.
+
+| Batch | Uptime ms | Accepted | Average us |
+| --- | --- | --- | --- |
+| 4 | 7383 | 8 | 1326 |
+| 9 | 17380 | 9 | 1315 |
+| 10 | 19380 | 9 | 1345 |
+| 19 | 37380 | 10 | 1339 |
+| 25 | 49381 | 10 | 1342 |
+| 31 | 61380 | 10 | 1333 |
+| 38 | 75381 | 9 | 1318 |
+| 39 | 77380 | 9 | 1321 |
+
+The earlier broad wave is not apparent in these filtered averages. However,
+there is still an ordered within-batch pattern: readings generally rise toward
+the middle and fall near the end. For example, batch 20 is
+`1281,1312,1342,1373,1373,1342,1403,1342,1312,1281`; all ten are accepted and
+the average is 1336 us. Averaging a similarly shaped waveform across a longer
+acquisition window can itself stabilize batch means. Ten 100 ms discharge
+holds span about one second, compared with about 200 ms at the previous setting.
+
+The result supports keeping 100 ms as the current debug trial and investigating
+discharge/recovery, but does not prove that residual charge caused the original
+variation. Different sampling phases or averaging of periodic interference can
+also explain improvement. Continue several minutes under fixed conditions,
+then alternate 20/100 ms under the same conditions or measure the baseline with
+a scope. The next timing improvement remains a high-frequency measurement
+counter, separately from any decision on filtering or calibration.
+
+No additional source/configuration changes or builds were made for this entry.
+The 100 ms hold remains confined to `sensor_debug`; network branches are unchanged.
