@@ -1224,3 +1224,25 @@ this coordinated drift merely by tightening IQR or recalibrating endpoints.
 Only documentation changed. General capacitive-sensing references support
 checking parasitic coupling and grounding, not a diagnosis of this circuit:
 [TI active shielding application report](https://www.ti.com/lit/an/snoa926a/snoa926a.pdf).
+
+## 36. 100 pF reference steady while connected to PC (2026-12-04)
+
+The user supplied batches 78..82 with a stated 100 pF capacitor and confirmed
+connection to the PC. All 50 complete raw readings are 213 us, acquisition/
+filter statuses zero, all ten accepted, average 213 us and displayed 12%.
+The next line is truncated and excluded. These complete batches span about
+eight seconds, shorter than the soil trace's approximately minute-scale cycle.
+
+This reference is steady at the RTC's available resolution while PC-connected,
+consistent with the earlier longer small-capacitor capture. It does not show
+PC USB alone inevitably causing the soil waveform. It does not rule out
+coupling involving the soil/probe and USB ground together, or variation below
+one RTC quantum. The capacitor's placement at the controller versus far end of
+the exact probe leads remains unconfirmed. Its approximately 213 us charging
+time is also shorter than the soil trace's roughly 600 us.
+
+Next establish reference location: repeat at the far end of the actual probe
+leads with lead placement unchanged, and record at least two to three minutes
+to cover several of the observed soil cycles. Compare to the stationary probe
+without moving the remaining setup. No source, timing, filtering or calibration
+changes were made for this observation.
