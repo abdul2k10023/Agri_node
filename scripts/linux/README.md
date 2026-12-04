@@ -6,6 +6,11 @@ ten raw moisture charge times, the 1.5 x IQR filtered average (minimum margin
 percentage over USB every two seconds; it does not use
 OpenThread or radio communication. Measurement pins and logic are unchanged.
 
+The current configuration enables `CONFIG_MOISTURE_SLOW_GPIO_TEST=y` instead:
+three 15-second GPIO states for DC-voltage measurements, with no sampling.
+See the main README for the pin/voltage table. Set the option to `n` and rebuild/
+flash to return to the normal readings described above.
+
 ```bash
 bash scripts/linux/install.sh
 bash scripts/linux/build.sh

@@ -5,6 +5,38 @@ measurement image. OpenThread, UDP, SRP, network keys and Bluetooth are removed
 or disabled. No Pi, receiver, radio RCP, network connection or application
 handshake is needed.
 
+## Current mode: slow GPIO test for a multimeter
+
+`CONFIG_MOISTURE_SLOW_GPIO_TEST=y` in `firmware/prj.conf` currently replaces
+normal sampling with the test below. It runs on `sensor_debug`, not on the
+network image. No moisture readings are collected in this mode.
+
+Set the meter to DC volts and leave its black lead on the circuit's common GND.
+Measure the listed pins with the red lead. VDD means the controller's logic
+supply, normally about 3.3 V. Each state lasts 15 seconds and the cycle repeats;
+the terminal shows the current state and remaining time. You can measure a
+different point on each cycle. States keep cycling even if the terminal closes.
+
+| State | P0.20 CHARGE | P0.24 DISCHARGE/gate | P0.22 SENSE |
+| --- | --- | --- | --- |
+| DISCHARGE | Near 0 V | Near VDD | Near 0 V |
+| RELEASED | Near 0 V | Near 0 V | Should remain LOW after discharge |
+| CHARGING | Near VDD | Near 0 V | Should rise toward VDD if the charge path works |
+
+Also compare the actual P0.20 voltage with the voltage at the charging resistor's
+input, and measure its other end at the capacitor/SENSE node. This separates a
+GPIO/wire problem from the resistor, discharge MOSFET or sensing node. The
+software prints commanded levels and digital SENSE (`0`/`1`, negative on error),
+not measured voltages. A correct command does not prove the external voltage.
+Output command errors stop the test and request charging OFF/discharge ON.
+The normal LED heartbeat is not run in this temporary mode.
+
+Build and flash using the commands below (use a clean build for the new Kconfig
+option), then open the monitor. To restore normal readings, set
+`CONFIG_MOISTURE_SLOW_GPIO_TEST=n`, rebuild and flash. `moisture.c` measurement
+timing, filtering and calibration have not been changed by adding this test.
+The remaining measurement description applies when the test is disabled.
+
 ## What runs
 
 `main.c` configures the onboard LED, then calls `ping_moisture_sensor()` directly
@@ -102,7 +134,9 @@ monitor connected if the application never reaches its measurement loop.
 | `firmware/src/main.c` | LED, USB banner, raw batch output and two-second scheduling. |
 | `firmware/src/moisture.c/.h` | Existing sensor GPIO/timing implementation and batch API. |
 | `firmware/prj.conf` | GPIO and USB console; networking/Bluetooth disabled. |
-| `firmware/CMakeLists.txt` | Compiles only main.c and moisture.c. |
+| `firmware/CMakeLists.txt` | Compiles main/moisture and conditionally the GPIO test. |
+| `firmware/src/moisture_gpio_test.c/.h` | Separate 15-second GPIO state test. |
+| `firmware/Kconfig` | Defines the temporary multimeter-mode switch. |
 | `firmware/west.yml` | Pinned Zephyr v4.4.0 dependencies. |
 | `scripts/`, `scripts/linux/` | Windows and Linux setup/build/flash/monitor tools. |
 
