@@ -23,7 +23,8 @@ The GPIO pins are unchanged:
 
 Each sample uses a 50 ms discharge hold (reduced from the 100 ms trial so ten
 measurements fit in the one-second batch period), the unchanged 10 microsecond
-release delay and a reset 10,000 microsecond charge timeout. TIMER2 is a dedicated
+release delay and the current 100,000 microsecond charge timeout retained from
+the user's reference-capacitor test. TIMER2 is a dedicated
 32-bit counter at 1 MHz: one tick is one microsecond. The old 32768 Hz
 `k_cycle_get_32()` timing is no longer used for charge measurement. Zephyr's RTC
 still schedules sleeps/deadlines; changing its tick rate is not necessary.
@@ -35,9 +36,11 @@ each charge, including cleanup on failure. GPIO polling still detects the edge;
 this is 1 us timer resolution, not a guarantee of 1 us absolute accuracy or
 hardware edge capture. Interrupts and GPIO/API overhead can still affect results.
 
-Ten discharge holds consume about 500 ms; even ten full charge timeouts add only
-about 100 ms before other overhead. A 100 nF reference previously taking 85 ms
-will now time out by design; this configuration targets the reattached probe.
+Ten discharge holds consume about 500 ms; ten full 100 ms charge timeouts add
+about one second before other overhead, so an all-timeout batch cannot meet the
+one-second target. Missed deadlines are skipped. A reference taking about 85 ms
+per charge similarly exceeds a one-second total batch window. The configured
+interval remains a start-to-start target, not a guarantee of every-second output.
 The ten readings are collected together, not spaced one second apart. Failed
 readings are excluded, then a sorted copy is filtered using 1.5 x IQR boundaries.
 The accepted times are averaged, and only that final average is converted to
@@ -94,7 +97,7 @@ Example USB output (illustrative, using dry=100 us and wet=1,000 us):
 ```text
 Moist Node sensor debug: Zephyr ...
 SENSE=P0.22 CHARGE=P0.20 DISCHARGE=P0.24
-Charge timer=TIMER2 at 1 MHz; discharge=50 ms; timeout=10000 us
+Charge timer=TIMER2 at 1000000 Hz; discharge=50 ms; release=10 us; timeout=100000 us
 10 raw charge times every 1000 ms; -1=failed sample; 1.5x IQR filter
 Minimum IQR margin: 40 us
 uptime=2210 ms batch=2 status=0 us=550,550,550,550,550,550,550,550,550,2000 valid=10 accepted=9 filter_status=0 average_us=550 moisture_pct=50 LED=heartbeat running
@@ -181,7 +184,7 @@ monitor before resetting/flashing. Use a USB data cable. The product string is
 
 ## Scope and validation
 
-The debug application now uses TIMER2 at 1 MHz, a 50 ms discharge hold, a 10 ms
+The debug application now uses TIMER2 at 1 MHz, a 50 ms discharge hold, a 100 ms
 charge timeout and one-second batch deadlines. GPIO pins, the 10 us release
 delay, filtering and provisional endpoints are retained. The changed timer can
 change the reported raw readings; compare new logs and recheck calibration
@@ -190,3 +193,31 @@ timing; this branch is a debugging aid, not a timing calibration.
 No builds or hardware tests were run for this change; build and validate on your
 sensor board. The Pi/OTBR and other branches are unchanged. Return to the network
 application with `git switch nrf_moisture_node` and rebuild it separately.
+
+## Temporary timer and GPIO diagnostics
+
+The first sensor call runs three approximately 1 ms timer tests while CHARGE
+and DISCHARGE outputs are initialized LOW. Each round starts, reads, waits,
+reads and stops TIMER2. Results are saved and replayed when a terminal is opened;
+the test is not rerun on each terminal connection. Expected `ticks_1ms` is near
+1000, and the independent RTC check `rtc_us` should also be near 1000 with its
+coarser 30.5 us granularity. Interrupts can lengthen the wait; this is a sanity
+check, not a precision frequency calibration. API return codes should be 0;
+negative values indicate errors, with -125 (`ECANCELED`) marking skipped reads.
+Register snapshots should show prescaler=4, mode=0 (timer), bitmode=3 (32-bit)
+in all three rounds. Differences after stop/start help identify a state problem.
+
+The first sample of every batch records GPIO snapshots at `discharge`,
+`released`, and either `high` or `timeout`. Normal output latches are 0/1 during
+discharge, 0/0 after release, and 1/0 at the end of charging. `sense` is the
+GPIO input result; negative is a read error. `charge_rc` and `discharge_rc` are
+the return codes from the corresponding output commands. A stage may be absent
+when the sample returns early.
+
+Output latches are read directly because output pins need not have their input
+buffers connected. A correct latch does not prove voltage at the pin, resistor
+or capacitor; use a scope for electrical confirmation. Snapshots only read state,
+but add a little overhead to that first sample. Diagnostic output is printed
+after the batch, not inside the timed charge. Timing text in the banner comes
+from `moisture_get_timing()` and the same constants used by the measurement,
+so changing the timeout no longer leaves a hardcoded banner behind.
