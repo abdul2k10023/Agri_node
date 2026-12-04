@@ -1128,3 +1128,41 @@ would introduce a second offset and bias the percentage. Applying a constant
 offset consistently to t, dry and wet would cancel algebraically before integer
 rounding; it does not itself improve the relative calibration. Raw logs remain
 unchanged and no firmware/calibration changes were made.
+
+## 34. Connected probe is quieter after replacement; leakage hypothesis (2026-12-04)
+
+The user clarified that reduced noise was observed with the probe connected in
+both water and soil, not only in the disconnected 30 us test. This strengthens
+the inference that Q1 or connections altered by replacement contributed to the
+earlier behavior. No new raw trace/statistical comparison or old-device bench
+test was supplied, so the exact failure mechanism remains unconfirmed.
+
+Two distinct discharge-branch effects can affect timing:
+
+- Inconsistent discharge leaves a varying initial capacitor voltage; a higher
+  starting voltage reaches the GPIO threshold sooner, shortening charge time.
+  A digital LOW check does not establish zero volts.
+- Off-state conduction during charging steals current to ground, slowing the
+  ramp or preventing HIGH. It may be device leakage, partial turn-on, or a
+  parallel path from contamination/soldering/connections. A new part is not
+  perfectly leakage-free, but its leakage may be lower/more stable.
+
+The 1 Mohm charging path is particularly sensitive: charging current is
+`(3.3 V - Vsense) / 1 Mohm`, initially only 3.3 uA and falling as voltage rises.
+Illustratively, at Vsense=2 V it is 1.3 uA; a 0.5 uA unwanted drain current
+would divert a substantial fraction. A constant 0.1 uA sink through this model
+lowers the eventual voltage by 0.1 V; 1 uA lowers it by 1 V. These are examples,
+not measurements of Q1. Near a threshold, a smaller change in current can cause
+a much larger timing change. Steady leakage biases results; changing leakage,
+gate voltage or electrical pickup can produce variation. A periodic waveform
+still needs a periodic influence; leakage alone is not proof of its source.
+
+The Vishay 2N7002K datasheet specifies off-state drain current under stated test
+voltage/temperature conditions; its 60 V leakage limit is not a measured value
+at this board's 3.3 V. No universal leakage number should be assigned to the old
+or replacement component. A multimeter on a 1 Mohm node also adds loading if
+used to quantify leakage; account for its input resistance.
+
+Keep the current discharge/filter configuration while collecting connected-
+probe comparisons. No code/calibration changes or additional tests were made.
+Source: [Vishay 2N7002K datasheet](https://www.vishay.com/docs/71333/2n7002k.pdf).
