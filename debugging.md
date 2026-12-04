@@ -1107,3 +1107,24 @@ in both conditions, check the probe connection/jumper (JP1 in the supplied
 schematic), ground and unintended reference-capacitor selection before declaring
 the sensor fixed or adjusting calibration. No source changes, build or agent
 serial capture were made for this entry.
+
+## 33. All-30 us trace is an open-circuit baseline (2026-12-04)
+
+The user clarified that no probe was connected during section 32. The 30 us
+readings therefore characterize the controller/wiring/input path without the
+probe, not a connected dry probe or soil measurement. Stray capacitance, API
+overhead and the RTC's 30.5 us quantum can all contribute; this capture does
+not establish a precise, invariant 30 us offset.
+
+Do not automatically subtract 30 us from every raw reading. First characterize
+the blank and connected probe with sufficient timing resolution if explicit
+blank compensation is wanted. A connected dry probe is the appropriate dry
+calibration reference, rather than assuming disconnected equals dry.
+
+The existing percentage formula already subtracts its configured dry endpoint:
+`100 * (t - dry) / (wet - dry)`, clamped to 0..100. Dry is provisionally 30 us.
+Subtracting another 30 only from raw t while keeping these endpoints unchanged
+would introduce a second offset and bias the percentage. Applying a constant
+offset consistently to t, dry and wet would cancel algebraically before integer
+rounding; it does not itself improve the relative calibration. Raw logs remain
+unchanged and no firmware/calibration changes were made.
