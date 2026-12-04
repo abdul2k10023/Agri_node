@@ -629,3 +629,49 @@ control if replacement checks do not isolate the fault.
 
 Capture artifact: `build/diagnostics/com13_1nf_timeout_20261204.log` (ignored).
 The serial port was closed after capture; no background reader remains.
+
+## 16. High-resolution debug timing trial (2026-12-04, results pending)
+
+The user reattached the probe and requested 1 MHz measurement timing, a
+one-second batch interval and a reset charge timeout. Ten 100 ms discharge
+holds cannot fit in one second once charging/overhead is included; the user
+explicitly approved reducing each discharge hold to 50 ms.
+
+`sensor_debug` commit `3d4234f` implements:
+
+- `firmware/app.overlay`: enable the dedicated 32-bit TIMER2 counter, with
+  prescaler 4 (16 MHz / 16 = 1 MHz). The board's TIMER2 was disabled by default;
+  this debug image does not run Bluetooth or the Thread radio.
+- `firmware/prj.conf`: enable `CONFIG_COUNTER=y`. The pinned Nordic counter
+  driver is selected from the enabled devicetree timer node.
+- `firmware/src/moisture.c`: replace RTC cycle timestamps/conversion with
+  Zephyr counter reads at one tick per microsecond. Validate device readiness,
+  1 MHz frequency and 32-bit range. Start/stop the timer around each charge,
+  with cleanup on success, read error and timeout. Reset `TIMEOUT_US` from the
+  user's temporary 150000 us setting to 10000 us. Set discharge hold to 50 ms.
+- `firmware/src/main.c`: one-second start-to-start batch deadlines and a banner
+  identifying the timer, discharge hold and timeout. Missed deadlines are still
+  skipped; there is no guarantee of timing under arbitrarily long interruptions.
+
+The 10 us release delay, GPIO pins, ten samples, filtering, 40 us minimum margin
+and provisional calibration endpoints are retained. The RTC still handles
+Zephyr scheduling; the system tick frequency is not changed. Each batch spends
+about 500 ms discharging plus charging time (about 100 ms if all ten time out),
+leaving room in the one-second target under normal operation.
+
+This changes timestamp resolution, not the GPIO threshold or edge-detection
+method: input is still polled. Interrupt latency and GPIO/counter API overhead
+can still affect readings. Hardware GPIOTE/PPI capture is not implemented.
+Because discharge and batch cadence also change, a changed waveform cannot be
+attributed solely to the timer without further controlled comparisons.
+
+The 100 nF reference's previous approximately 85 ms charge time exceeds the reset
+10 ms timeout and would now fail by design. Recheck probe raw readings before
+adjusting calibration. The network branch keeps its existing RTC measurement,
+100 ms discharge and five-minute reporting; only the debug firmware changes.
+
+Static checks verified the pinned counter API names, TIMER2's 32-bit capability,
+removal of RTC measurement reads and unchanged filtering/conversion code.
+No build, flash or post-change serial test was run by the agent. The user must
+reconfigure/build (prefer a clean build for the new overlay), flash and supply
+new readings before this trial can be evaluated.
