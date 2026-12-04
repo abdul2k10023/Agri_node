@@ -675,3 +675,27 @@ removal of RTC measurement reads and unchanged filtering/conversion code.
 No build, flash or post-change serial test was run by the agent. The user must
 reconfigure/build (prefer a clean build for the new overlay), flash and supply
 new readings before this trial can be evaluated.
+
+## 17. First high-resolution probe run times out (2026-12-04)
+
+After the user-run build/flash, the supplied console shows ten failed readings
+per batch, `Sensor did not reach HIGH within 10000 us`, acquisition status -5
+and no filtered average (`filter_status=-61`). Batch 42 completes at 41960 ms.
+This is a measurement failure before filtering, not an outlier decision.
+
+Read-only inspection of the generated build confirms `CONFIG_COUNTER=y`,
+`CONFIG_COUNTER_NRF_TIMER=y`, and TIMER2 enabled with 32-bit capability and
+prescaler 4. The system RTC remains 32768 Hz as intended. No timer-read/start
+error is reported in the supplied excerpt. This verifies build configuration,
+not the actual charging waveform or timer accuracy on hardware.
+
+The earlier 1 nF replacement already failed with 150000 us before the timer
+change, so neither the new timer nor insufficient timeout can be assumed to be
+the sole cause. The next controlled check is to reconnect the previously working
+approximately 100 pF reference in exactly the same circuit under this new
+firmware. If it also times out, examine the new timer/charging behavior as well
+as connections; if it works while the probe fails, inspect the probe path and
+actual threshold-crossing voltage. The 100 nF reference is not suitable for
+this check because its earlier 85 ms charge exceeds the reset 10 ms timeout.
+Scope CHARGE, SENSE and discharge gate if needed. No further code changes,
+timeout increase, build or serial capture were performed for this entry.
