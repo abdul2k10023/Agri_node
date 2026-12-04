@@ -1023,3 +1023,40 @@ check; it does not quantify microamp leakage under operating voltage. Replacing
 Q1 with a verified device is another useful controlled comparison. The normal
 charge-time routine cannot be validated with its discharge device removed.
 No firmware changes or agent electrical measurements were made.
+
+## 30. Replacement Q1 allows charging; cause of old behavior unproven (2026-12-04)
+
+The user soldered a new MOSFET and supplied the slow-test trace. SENSE is LOW
+through the initial DISCHARGE/RELEASED stages and HIGH through most CHARGING
+readings. This improves the previously permanently low behavior. Replacement
+does not prove the old transistor was destroyed: resoldering may also correct
+a contact, bridge or connection. The removed device was not independently
+tested, and no damaging voltage/current event was measured.
+
+The trace is not completely clean: SENSE becomes LOW for the last two seconds
+of CHARGING, then is HIGH for the first two DISCHARGE readings before becoming
+LOW. Whether meter contacts, leads or anything else moved was not stated. Do
+not declare the charging/discharge path fully validated from this one trace.
+Repeat a complete cycle without moving anything and verify VGS and node voltage
+if the anomalies persist.
+
+The earlier 1 MHz change selected an internal measurement counter; it did not
+drive a 1 MHz waveform onto the MOSFET gate. GPIO voltage levels remained the
+same, and each reading still used one charge/discharge sequence. Changing
+timing or duty cycle can affect an existing circuit fault, but no evidence
+establishes that changing the timer damaged Q1.
+
+For context, 100 nF at 3.3 V stores about 0.54 uJ. Charging through 1 Mohm limits
+the steady charge-path current to about 3.3 uA; initial discharge through Q1
+bypasses that resistor and can have a higher brief peak. The stated small
+reference capacitors at this voltage are not by themselves evidence of a
+destructive event. Actual transients, wiring and component condition were not
+measured. Possible causes to investigate include device damage, handling/ESD,
+soldering issues and intermittent connections, without assigning one as proven.
+
+The checked Vishay 2N7002K datasheet gives VGS absolute maximum +/-20 V and
+VDS maximum 60 V; confirm the actual manufacturer's part. These ratings are
+not proof that no transient occurred and not full characterization of this
+board. No code change, build or electrical intervention was made by the agent.
+
+Reference: [Vishay 2N7002K datasheet](https://www.vishay.com/docs/71333/2n7002k.pdf).
