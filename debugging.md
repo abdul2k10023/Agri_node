@@ -565,3 +565,38 @@ Local capture artifacts (ignored build directory, not committed):
 `build/diagnostics/com13_100nf_20261204.json` contains fresh rows and statistics.
 These are diagnostic artifacts, not a firmware build. Only this documentation
 was changed and committed. Serial access was closed after capture.
+
+## 14. Small fixed-capacitor comparison (2026-12-04)
+
+The user connected a capacitor described as smaller than 1 nF, then clarified
+that it should be approximately 100 pF. Its value was not independently measured.
+A second 90-second COM13 capture used the same saved settings: 100 ms discharge,
+10 us release, 100000 us timeout, ten readings per two-second batch. The user's
+timeout edit remains uncommitted and unchanged.
+
+Fresh batches 27..71 contained 450 successful raw readings, all exactly 213 us.
+All ten samples were accepted in every batch; all batch averages were 213 us.
+No comparable large soil waveform appeared during this capture. However, 213 us
+is the floored value of seven 32768 Hz RTC ticks. Zero displayed variation does
+not establish zero analog variation: the 30.5 us timing quantum is about 14% of
+this measured duration. The displayed 12% uses unrelated provisional moisture
+endpoints and is not meaningful for this test capacitor.
+
+Together with the stable 100 nF capture, this supports repeatable measurement
+of fixed capacitors at the available resolution, but does not prove a defective
+probe or exclude timing/wiring effects with the actual probe. The references
+are on either side of the probe's roughly 1 ms charging duration, not a precise
+match. Capacitor tolerance, pin/input capacitance and wiring affect the small
+reference; do not infer its true capacitance from 213 us alone.
+
+Next isolate wiring: put the reference capacitor at the far end of the same
+probe leads, keeping lead length, placement, supply and grounding unchanged.
+If that is stable but the stationary probe still varies, investigate probe/soil
+coupling, leakage and shielding. If it varies too, investigate wiring/power and
+the acquisition path. A 1..2 nF reference would more closely match the probe's
+timescale. A high-frequency TIMER remains a separate proposed improvement to
+measurement resolution; further IQR tightening is not the next diagnostic step.
+
+Artifacts: `build/diagnostics/com13_sub1nf_20261204.log` and the matching `.json`
+under the ignored build directory. Serial access was closed when capture ended.
+No source changes, build or flash were performed; only these notes were added.
