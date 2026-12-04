@@ -23,11 +23,8 @@ The GPIO measurement sequence is unchanged:
 
 Each sample uses a 100 ms discharge hold (increased from 20 ms for a discharge
 comparison trial), the unchanged 10 microsecond release delay,
-100,000 microsecond charge timeout and the original RTC cycle-counter conversion.
-This restores the pre-TIMER2 setup for comparison with the previously successful
-100 nF reference test. The timer overlay and temporary timer/GPIO diagnostics
-are removed. The existing 32768 Hz system counter has about 30.5 us resolution.
-The ten readings are collected together, not spaced two seconds apart. Failed
+10,000 microsecond charge timeout and existing cycle-counter conversion. The
+ten readings are collected together, not spaced two seconds apart. Failed
 readings are excluded, then a sorted copy is filtered using 1.5 x IQR boundaries.
 The accepted times are averaged, and only that final average is converted to
 one percentage. The original raw values are retained for logging.

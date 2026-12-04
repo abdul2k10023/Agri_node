@@ -10,7 +10,7 @@
 #define GPIO_CHARGE      20
 #define GPIO_DISCHARGE   24
 
-#define TIMEOUT_US    100000
+#define TIMEOUT_US    10000
 #define DISCHARGE_HOLD_MS  100
 static const struct device *const gpio_port = DEVICE_DT_GET(DT_NODELABEL(gpio0));
 
