@@ -1,6 +1,6 @@
 # Agri_node debugging log
 
-2026-11-29 to 2026-12-02
+2026-11-29 to 2026-12-04
 
 Sections 1-4 preserve the debugging record copied from the Linux checkout at
 `9536f16`. Commit IDs in those sections belong to that checkout's local history;
@@ -497,3 +497,372 @@ signal or a circuit problem.
 
 Only documentation changed for this update. No build, filter, GPIO, calibration
 or timing changes were made.
+
+## 13. Direct COM13 capture with a 100 nF reference (2026-12-04)
+
+The user replaced the probe with a stated fixed 100 nF capacitor and authorized
+direct observation of COM13 using the saved code settings. The checkout was
+`sensor_debug` with an existing user edit increasing `TIMEOUT_US` from 10000 to
+100000. `DISCHARGE_HOLD_MS` was 100, release delay 10 us, ten samples per batch,
+and the batch interval 2000 ms. That timeout edit was preserved uncommitted; it
+was not applied to the committed network firmware or bundled into this entry.
+No build, flash, reset or source modification was performed for this test.
+
+A read-only serial capture used the existing Python/pySerial installation,
+115200 baud and DTR active, matching the monitor. Capture ran for 90 seconds.
+One old buffered batch (146, uptime 292213 ms) arrived before the new console
+banner; it was retained in the raw log but excluded from fresh-sample statistics.
+Fresh batches 188..231 span uptime 376204..462202 ms, about 86 seconds.
+
+| Metric | Fresh capture result |
+| --- | --- |
+| Batches / raw readings | 44 / 440 |
+| Acquisition failures / failed samples | 0 / 0 |
+| Raw range | 84228..84838 us |
+| Raw mean / population standard deviation | 84677.46 / 59.96 us |
+| Filtered-average range | 84646..84740 us |
+| Mean of filtered batch averages | 84682.07 us |
+| Filtered-average population standard deviation | 18.43 us |
+| Filtered-average peak-to-peak / mean | 0.111% |
+| Accepted readings per batch | 7..10 |
+| Mean of first ten / last ten batch averages | 84702.9 / 84671.1 us |
+
+Representative fresh batch 189:
+
+```text
+uptime=378202 ms batch=189 status=0 us=84747,84716,84686,84686,84686,84686,84686,84686,84838,84747 valid=10 accepted=10 filter_status=0 average_us=84716 moisture_pct=100 LED=heartbeat running
+```
+
+The logged last batch (231) averaged 84667 us. The 100 nF capture is much
+steadier in relative terms than the supplied soil traces; it does not show a
+comparable large repeating excursion over this window. A small drift remains,
+and the 30/31 us RTC quantization is still visible. This finite capture does
+not establish overnight stability or eliminate all periodic components.
+
+With a nominal 1 Mohm charging resistor and 100 nF, RC is 100 ms. A measured
+threshold-crossing time around 84.7 ms is compatible with an RC charge ramp;
+the actual time also depends on the GPIO switching threshold, component values
+and initial voltage. A time constant is not necessarily the time to GPIO HIGH.
+Ten 100 ms discharge holds plus ten approximately 84.7 ms charges occupy about
+1.85 seconds before other overhead, leaving limited room in a two-second batch
+period. These readings fit the 100 ms user-selected charge timeout.
+
+The displayed moisture percentage is always 100 because the old wet endpoint
+is only 1450 us. It is just clamping and has no moisture/calibration meaning
+for this reference-capacitor test. Evaluate raw times and their averages.
+
+Important limitation: the probe previously crossed its threshold near 1 ms,
+whereas this reference takes about 85 ms. Longer charging changes sensitivity
+to interference and relative timing errors. Therefore a stable 100 nF test does
+not prove the probe is defective, prove complete discharge, or clear all
+software/timing issues at the original timescale. A next useful control is a
+fixed capacitor around 1..2 nF, chosen to produce a charge time closer to the
+soil probe while retaining the same timing and physical wiring. Compare that
+result before selecting a filter or changing the charging circuit.
+
+Local capture artifacts (ignored build directory, not committed):
+`build/diagnostics/com13_100nf_20261204.log` contains the received console text;
+`build/diagnostics/com13_100nf_20261204.json` contains fresh rows and statistics.
+These are diagnostic artifacts, not a firmware build. Only this documentation
+was changed and committed. Serial access was closed after capture.
+
+## 14. Small fixed-capacitor comparison (2026-12-04)
+
+The user connected a capacitor described as smaller than 1 nF, then clarified
+that it should be approximately 100 pF. Its value was not independently measured.
+A second 90-second COM13 capture used the same saved settings: 100 ms discharge,
+10 us release, 100000 us timeout, ten readings per two-second batch. The user's
+timeout edit remains uncommitted and unchanged.
+
+Fresh batches 27..71 contained 450 successful raw readings, all exactly 213 us.
+All ten samples were accepted in every batch; all batch averages were 213 us.
+No comparable large soil waveform appeared during this capture. However, 213 us
+is the floored value of seven 32768 Hz RTC ticks. Zero displayed variation does
+not establish zero analog variation: the 30.5 us timing quantum is about 14% of
+this measured duration. The displayed 12% uses unrelated provisional moisture
+endpoints and is not meaningful for this test capacitor.
+
+Together with the stable 100 nF capture, this supports repeatable measurement
+of fixed capacitors at the available resolution, but does not prove a defective
+probe or exclude timing/wiring effects with the actual probe. The references
+are on either side of the probe's roughly 1 ms charging duration, not a precise
+match. Capacitor tolerance, pin/input capacitance and wiring affect the small
+reference; do not infer its true capacitance from 213 us alone.
+
+Next isolate wiring: put the reference capacitor at the far end of the same
+probe leads, keeping lead length, placement, supply and grounding unchanged.
+If that is stable but the stationary probe still varies, investigate probe/soil
+coupling, leakage and shielding. If it varies too, investigate wiring/power and
+the acquisition path. A 1..2 nF reference would more closely match the probe's
+timescale. A high-frequency TIMER remains a separate proposed improvement to
+measurement resolution; further IQR tightening is not the next diagnostic step.
+
+Artifacts: `build/diagnostics/com13_sub1nf_20261204.log` and the matching `.json`
+under the ignored build directory. Serial access was closed when capture ended.
+No source changes, build or flash were performed; only these notes were added.
+
+## 15. Claimed 1 nF replacement fails to reach HIGH (2026-12-04)
+
+The user installed a stated 1 nF capacitor and increased the local debug timeout
+to 150000 us. A 15-second COM13 capture confirmed that the running firmware
+reports `Sensor did not reach HIGH within 150000 us`. Complete fresh batches
+25..27 had all ten readings -1, status -5, valid/accepted counts zero, and no
+average/percentage. Thus this is a failure before filtering, not IQR rejection
+or merely a source setting that was never flashed. The local user edit was
+preserved uncommitted. No firmware changes or builds were made by the agent.
+
+For unchanged R, threshold and wiring, a true 1 nF reference would charge much
+faster than the previously working 100 nF reference: scaling its roughly
+84.7 ms result gives roughly 0.85 ms, not over 150 ms. This is an approximate
+comparison, not a component measurement. More timeout is not the next fix.
+Check capacitor value/marking, misplaced breadboard connections, the 1 Mohm
+charge path, accidental shorts/leakage and whether discharge is actually
+released. Reinstall a previously working reference without changing other
+wiring to distinguish component placement from a broader circuit change.
+Standard three-digit markings: 102 = 1 nF, 104 = 100 nF, 105 = 1 uF.
+
+All-timeout batches spend about 1.5 seconds charging plus one second discharging.
+They miss the next two-second deadline and the observed completed batches are
+about four seconds apart. This is consistent with the existing skip-missed-
+deadlines behavior, not a new sampling schedule. Scope CHARGE/SENSE/discharge
+control if replacement checks do not isolate the fault.
+
+Capture artifact: `build/diagnostics/com13_1nf_timeout_20261204.log` (ignored).
+The serial port was closed after capture; no background reader remains.
+
+## 16. High-resolution debug timing trial (2026-12-04, results pending)
+
+The user reattached the probe and requested 1 MHz measurement timing, a
+one-second batch interval and a reset charge timeout. Ten 100 ms discharge
+holds cannot fit in one second once charging/overhead is included; the user
+explicitly approved reducing each discharge hold to 50 ms.
+
+`sensor_debug` commit `3d4234f` implements:
+
+- `firmware/app.overlay`: enable the dedicated 32-bit TIMER2 counter, with
+  prescaler 4 (16 MHz / 16 = 1 MHz). The board's TIMER2 was disabled by default;
+  this debug image does not run Bluetooth or the Thread radio.
+- `firmware/prj.conf`: enable `CONFIG_COUNTER=y`. The pinned Nordic counter
+  driver is selected from the enabled devicetree timer node.
+- `firmware/src/moisture.c`: replace RTC cycle timestamps/conversion with
+  Zephyr counter reads at one tick per microsecond. Validate device readiness,
+  1 MHz frequency and 32-bit range. Start/stop the timer around each charge,
+  with cleanup on success, read error and timeout. Reset `TIMEOUT_US` from the
+  user's temporary 150000 us setting to 10000 us. Set discharge hold to 50 ms.
+- `firmware/src/main.c`: one-second start-to-start batch deadlines and a banner
+  identifying the timer, discharge hold and timeout. Missed deadlines are still
+  skipped; there is no guarantee of timing under arbitrarily long interruptions.
+
+The 10 us release delay, GPIO pins, ten samples, filtering, 40 us minimum margin
+and provisional calibration endpoints are retained. The RTC still handles
+Zephyr scheduling; the system tick frequency is not changed. Each batch spends
+about 500 ms discharging plus charging time (about 100 ms if all ten time out),
+leaving room in the one-second target under normal operation.
+
+This changes timestamp resolution, not the GPIO threshold or edge-detection
+method: input is still polled. Interrupt latency and GPIO/counter API overhead
+can still affect readings. Hardware GPIOTE/PPI capture is not implemented.
+Because discharge and batch cadence also change, a changed waveform cannot be
+attributed solely to the timer without further controlled comparisons.
+
+The 100 nF reference's previous approximately 85 ms charge time exceeds the reset
+10 ms timeout and would now fail by design. Recheck probe raw readings before
+adjusting calibration. The network branch keeps its existing RTC measurement,
+100 ms discharge and five-minute reporting; only the debug firmware changes.
+
+Static checks verified the pinned counter API names, TIMER2's 32-bit capability,
+removal of RTC measurement reads and unchanged filtering/conversion code.
+No build, flash or post-change serial test was run by the agent. The user must
+reconfigure/build (prefer a clean build for the new overlay), flash and supply
+new readings before this trial can be evaluated.
+
+## 17. First high-resolution probe run times out (2026-12-04)
+
+After the user-run build/flash, the supplied console shows ten failed readings
+per batch, `Sensor did not reach HIGH within 10000 us`, acquisition status -5
+and no filtered average (`filter_status=-61`). Batch 42 completes at 41960 ms.
+This is a measurement failure before filtering, not an outlier decision.
+
+Read-only inspection of the generated build confirms `CONFIG_COUNTER=y`,
+`CONFIG_COUNTER_NRF_TIMER=y`, and TIMER2 enabled with 32-bit capability and
+prescaler 4. The system RTC remains 32768 Hz as intended. No timer-read/start
+error is reported in the supplied excerpt. This verifies build configuration,
+not the actual charging waveform or timer accuracy on hardware.
+
+The earlier 1 nF replacement already failed with 150000 us before the timer
+change, so neither the new timer nor insufficient timeout can be assumed to be
+the sole cause. The next controlled check is to reconnect the previously working
+approximately 100 pF reference in exactly the same circuit under this new
+firmware. If it also times out, examine the new timer/charging behavior as well
+as connections; if it works while the probe fails, inspect the probe path and
+actual threshold-crossing voltage. The 100 nF reference is not suitable for
+this check because its earlier 85 ms charge exceeds the reset 10 ms timeout.
+Scope CHARGE, SENSE and discharge gate if needed. No further code changes,
+timeout increase, build or serial capture were performed for this entry.
+
+## 18. Stated 10 nF reference also times out (2026-12-04)
+
+The user reports the same failure after connecting a stated 10 nF capacitor
+with the new 1 MHz firmware and 10000 us timeout. No fresh raw capture was taken
+for this report. Scaling the earlier 100 nF result suggests about 8.5 ms, close
+to the timeout; component tolerance, threshold or connections may change that
+estimate. This reference therefore does not conclusively demonstrate a timer
+fault or a hardware fault.
+
+The pinned Zephyr Nordic counter driver starts the TIMER with START, captures
+its value into a CC register on reads and stops with SHUTDOWN (or STOP/CLEAR on
+other devices). The source review alone did not identify a confirmed defect.
+Before further timeout increases or hardware changes, propose a one-time
+three-round start/read/known approximately 1 ms wait/read/stop diagnostic. Print
+the measured tick difference for each round, including after stop/start, to
+check actual progression rather than relying solely on the configured frequency.
+Optionally print TIMER mode/prescaler/bit width. Do not equate 1 us timer
+resolution with guaranteed GPIO timestamp accuracy.
+
+No diagnostic implementation or measurement changes were made without approval.
+
+## 19. Previously working 100 nF reference fails with new timer (2026-12-04)
+
+The user reconnected the previously working 100 nF reference and raised the
+local debug timeout to 100000 us. A short 12-second COM13 check confirmed
+`Sensor did not reach HIGH within 100000 us`, with all ten samples failing in
+complete batches 25..30 (uptime 49885..59882 ms, about two seconds apart).
+The counter start/read readiness checks do not report an error. This failure
+at the previously successful reference value/time allowance makes verification
+of the new timing/charging path a priority before attributing the issue to the
+probe or requesting further component swaps. The discharge hold is now 50 ms,
+so the setup is not identical to the earlier 100 ms hold.
+
+The banner incorrectly still says `timeout=10000 us`: that text was hardcoded
+when the timer trial was added. Actual timeout-error messages use the edited
+100000 us constant. This is a logging defect, not evidence that the shorter
+timeout is being used. Proposed diagnostic work should derive displayed timing
+settings from the same constants rather than duplicating them in main.c.
+
+Next proposed checks are the approximately 1 ms timer progression test across
+stop/start cycles, and CHARGE/DISCHARGE/SENSE GPIO return values/readback during
+charging. If those are correct, inspect the ramp and discharge-release voltage
+with a scope. Neither a timer defect nor a hardware fault is confirmed. No
+measurement source changes were made; the user's timeout edit remains local.
+Serial access was closed after the short check.
+
+## 20. Timer/GPIO diagnostic build (2026-12-04, results pending)
+
+With user approval, `sensor_debug` commit `4c7ca8e` adds a one-time three-round
+TIMER2 sanity check. Each round starts, reads, waits with `k_busy_wait(1000)`,
+reads and stops. It stores API return codes, tick difference, an independent RTC
+elapsed-time estimate, and actual TIMER2 prescaler/mode/bitmode register values.
+Expected elapsed ticks and RTC microseconds are near 1000, with allowance for
+interrupts, API overhead and RTC quantization. Register values should remain
+prescaler=4, mode=0 (timer), bitmode=3 (32-bit) through stop/start cycles.
+This is not a precision frequency measurement or a confirmed fix.
+
+The test runs once after GPIO/timer readiness and initialization, while charging
+and discharge outputs are LOW. Results are saved until a terminal opens and
+replayed when it opens again, without rerunning the test. The first sample of
+each batch also saves up to three GPIO snapshots: after discharge, after release,
+and at HIGH or timeout. Saved output command return codes, CHARGE/DISCHARGE
+output latches and SENSE input are printed only after the batch.
+
+Expected output latch pairs are 0/1 during discharge, 0/0 after release and 1/0
+while charging ends. Output pins may have disconnected input buffers, so these
+are explicitly output-latch reads, not proof of actual capacitor/pin voltages.
+Additional snapshot reads introduce small overhead in the first sample; no
+diagnostic printing occurs while that sample is charging. Missing stages may
+indicate an earlier return path. GPIO command failures are reported rather than
+silently inferred from the configured pin values.
+
+The banner now obtains discharge, release, timeout and timer-frequency settings
+through `moisture_get_timing()`, using the actual measurement constants. The
+user's current 100000 us timeout is preserved and included in this debug commit;
+50 ms discharge, 10 us release, one-second target interval, filtering and
+calibration remain as configured. At this timeout, failing batches can take
+about 1.5 seconds and skip to the next available one-second deadline.
+
+Static checks verified pinned HAL accessor declarations, no printing in saved
+timer/GPIO capture helpers, unchanged filter/conversion code and the shared
+banner settings. No build, flash or post-change serial test was run. After the
+user builds/flashes, collect the three `Timer diag` lines and `GPIO diag` stages
+before choosing a timer, GPIO or analog-circuit fix. Network firmware is not
+modified by this diagnostic build.
+
+## 21. Direct timer/GPIO diagnostic results (2026-12-04)
+
+A 15-second COM13 capture of the user-flashed diagnostic build confirmed the
+actual banner timeout of 100000 us and repeated all-timeout batches 18..23
+(uptime approximately 35881..45875 ms). No settings were changed during capture.
+
+The saved timer self-test reported:
+
+| Round | TIMER2 ticks for requested 1 ms | RTC elapsed us | Prescaler | Mode | Bitmode |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 1185 | 1159 | 4 | 0 | 3 |
+| 2 | 1002 | 1007 | 4 | 0 | 3 |
+| 3 | 1003 | 1007 | 4 | 0 | 3 |
+
+All start/read/stop return codes were zero. The first wait was longer on both
+clocks; the data does not show a factor-of-16 frequency error or failure after
+stop/start. Results support the intended 1 MHz counter progression at this
+timescale. This does not establish exact edge-detection accuracy.
+
+Repeated first-sample GPIO snapshots had all output-command return codes zero:
+
+| Stage | CHARGE output latch | DISCHARGE output latch | SENSE input |
+| --- | --- | --- | --- |
+| discharge | 0 | 1 | 0 |
+| released | 0 | 0 | 0 |
+| timeout | 1 | 0 | 0 |
+
+Thus output commands/latches follow the intended sequence, but SENSE is still
+LOW at the reported 100 ms timeout. This is not a filtering failure. The
+diagnostics cannot establish voltages at external pins, resistor continuity,
+MOSFET release or capacitor connections. A correct output latch is not a
+voltage measurement. Check the actual CHARGE pin, DISCHARGE gate and SENSE ramp
+with a scope/logic analyzer and common ground. A multimeter can average these
+pulses and should not be interpreted as their HIGH-state voltage. A separately
+approved slower GPIO test could hold states long enough for a multimeter if no
+scope is available. Do not select another timer/timeout change without evidence.
+
+Artifact: `build/diagnostics/com13_timer_gpio_20261204.log` (ignored). Serial
+access was closed after capture. No firmware changes, build or flash occurred.
+
+## 22. Restore the earlier working setup for comparison (2026-12-04)
+
+The user requested returning to the previous timer and settings to isolate the
+regression. On `sensor_debug`, the pre-TIMER2 implementation from `b026e12` was
+restored, retaining the 100000 us timeout used in the successful 100 nF capture.
+It uses `k_cycle_get_32()`/RTC conversion, a 100 ms discharge hold, a 10 us release
+delay, ten samples and two-second start-to-start batch deadlines. TIMER2's
+`app.overlay`, the counter enable option and temporary timer/GPIO diagnostics
+were removed. Pins, filter and provisional calibration are unchanged.
+
+A static comparison confirms the measurement source matches `b026e12` exactly
+apart from the retained timeout (100000 rather than that commit's 10000 us).
+The user must perform a clean rebuild to discard cached overlay configuration,
+then flash and repeat the same reference-capacitor test without changing wiring.
+No build, flash or post-rollback serial capture was performed by the agent.
+
+This restores several settings together to recover a known baseline. If the
+reference works again, it does not alone identify which change caused the
+failure. A next controlled trial would change only the measurement timer while
+keeping the 100 ms discharge and two-second interval. If the restored baseline
+still fails, investigate wiring/component and electrical state independently
+of the timer trial. Network firmware is unchanged by this rollback.
+
+## 23. Final firmware rollback; retain all investigation history (2026-12-04)
+
+At the user's request, both affected branches' file contents were restored to
+their pre-December 4 state using new rollback commits, without rewriting Git
+history. `sensor_debug` rollback `5f14018` matches `b026e12`: RTC-based charge
+timing, 100 ms discharge hold, 10 us release delay, two-second batch interval
+and 10000 us charge timeout. TIMER2 and temporary diagnostics are absent.
+Filtering, pins and calibration retain their earlier values. No build or flash
+was run, so restoring the repository alone does not change firmware on the board.
+
+The initial rollback also removed today's debugging notes (`676e9b6`). The user
+clarified that all investigation records must be retained. Entries 13..22 are
+therefore restored here, including the fixed-capacitor tests, timer trials,
+failures, diagnostic observations and earlier rollback. They are historical
+records, not instructions describing the currently restored debug firmware.
+Future source rollbacks should preserve this log and append what was reverted.
+This documentation correction does not change either branch's firmware.
