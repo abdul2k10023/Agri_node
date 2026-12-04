@@ -1001,3 +1001,25 @@ points; a fault/clamp on the controller SENSE side can load the common node
 through that resistor. Neither the circuit nor firmware was changed for review.
 
 Source: [Vishay 2N7002K datasheet, pin assignment](https://www.vishay.com/docs/71333/2n7002k.pdf).
+
+## 29. Removing Q1 releases the sensing node (2026-12-04)
+
+The user completely removed the discharge MOSFET and reports that SENSE now
+goes HIGH during the slow CHARGING state. Earlier, disconnecting only the probe
+did not release the node. This isolates the low-node behavior to the removed
+MOSFET/discharge branch or its associated connections, rather than identifying
+a timer/filter fix. Exact voltages and whether a probe/reference remained
+connected during this isolation were not supplied.
+
+Do not yet label Q1 defective: verify the actual part/package and wiring, check
+drain-source shorts/solder bridges, and measure gate-to-source voltage when
+reinstalled. Correct schematic orientation does not establish component health
+or actual VGS. The earlier reversal claim remains withdrawn.
+
+With power removed and Q1 out of circuit, short gate to source before a
+drain/source resistance or diode check to avoid stored gate charge falsely
+turning the channel on. An ordinary diode/resistance test is only a gross-fault
+check; it does not quantify microamp leakage under operating voltage. Replacing
+Q1 with a verified device is another useful controlled comparison. The normal
+charge-time routine cannot be validated with its discharge device removed.
+No firmware changes or agent electrical measurements were made.
