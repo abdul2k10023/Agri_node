@@ -9,11 +9,11 @@ handshake is needed.
 
 `main.c` configures the onboard LED, then calls `ping_moisture_sensor()` directly
 in the main Zephyr thread. It collects ten consecutive raw charge times on
-approximately two-second start-to-start deadlines. The first batch starts at
+approximately one-second start-to-start deadlines. The first batch starts at
 boot. The LED toggles each batch. Sampling continues with the USB terminal
 closed; opening the terminal prints a fresh banner and subsequent batches.
 
-The GPIO measurement sequence is unchanged:
+The GPIO pins are unchanged:
 
 | Signal | Nordic GPIO |
 | --- | --- |
@@ -21,10 +21,24 @@ The GPIO measurement sequence is unchanged:
 | CHARGE output | P0.20 |
 | DISCHARGE output | P0.24 |
 
-Each sample uses a 100 ms discharge hold (increased from 20 ms for a discharge
-comparison trial), the unchanged 10 microsecond release delay,
-10,000 microsecond charge timeout and existing cycle-counter conversion. The
-ten readings are collected together, not spaced two seconds apart. Failed
+Each sample uses a 50 ms discharge hold (reduced from the 100 ms trial so ten
+measurements fit in the one-second batch period), the unchanged 10 microsecond
+release delay and a reset 10,000 microsecond charge timeout. TIMER2 is a dedicated
+32-bit counter at 1 MHz: one tick is one microsecond. The old 32768 Hz
+`k_cycle_get_32()` timing is no longer used for charge measurement. Zephyr's RTC
+still schedules sleeps/deadlines; changing its tick rate is not necessary.
+
+`firmware/app.overlay` enables TIMER2 with prescaler 4 (16 MHz / 16), and
+`CONFIG_COUNTER=y` enables Zephyr's counter API/driver. The measurement validates
+the timer's readiness, frequency and width. It starts/stops the counter around
+each charge, including cleanup on failure. GPIO polling still detects the edge;
+this is 1 us timer resolution, not a guarantee of 1 us absolute accuracy or
+hardware edge capture. Interrupts and GPIO/API overhead can still affect results.
+
+Ten discharge holds consume about 500 ms; even ten full charge timeouts add only
+about 100 ms before other overhead. A 100 nF reference previously taking 85 ms
+will now time out by design; this configuration targets the reattached probe.
+The ten readings are collected together, not spaced one second apart. Failed
 readings are excluded, then a sorted copy is filtered using 1.5 x IQR boundaries.
 The accepted times are averaged, and only that final average is converted to
 one percentage. The original raw values are retained for logging.
@@ -59,7 +73,7 @@ remaining values average to 1159 us, which gives 79% with the current endpoints.
 Filtering is independent for each batch; previous averages are not reused.
 An isolated spike may be rejected, while a sustained change affecting most
 samples shifts the quartiles and can appear in the next result. A change during
-a batch may be averaged or partly rejected. The two-second schedule sets the
+a batch may be averaged or partly rejected. The one-second schedule sets the
 reporting cadence; the filter adds no deliberate delay. It cannot distinguish a
 brief real moisture change from electrical interference. The minimum margin
 keeps normal small variations when IQR is small; normal 1.5 x IQR filtering
@@ -80,7 +94,8 @@ Example USB output (illustrative, using dry=100 us and wet=1,000 us):
 ```text
 Moist Node sensor debug: Zephyr ...
 SENSE=P0.22 CHARGE=P0.20 DISCHARGE=P0.24
-10 raw charge times every 2000 ms; -1=failed sample; 1.5x IQR filter
+Charge timer=TIMER2 at 1 MHz; discharge=50 ms; timeout=10000 us
+10 raw charge times every 1000 ms; -1=failed sample; 1.5x IQR filter
 Minimum IQR margin: 40 us
 uptime=2210 ms batch=2 status=0 us=550,550,550,550,550,550,550,550,550,2000 valid=10 accepted=9 filter_status=0 average_us=550 moisture_pct=50 LED=heartbeat running
 ```
@@ -99,7 +114,8 @@ monitor connected if the application never reaches its measurement loop.
 
 | File | Purpose |
 | --- | --- |
-| `firmware/src/main.c` | LED, USB banner, raw batch output and two-second scheduling. |
+| `firmware/src/main.c` | LED, USB banner, raw batch output and one-second scheduling. |
+| `firmware/app.overlay` | Dedicated 1 MHz TIMER2, leaving RTC scheduling unchanged. |
 | `firmware/src/moisture.c/.h` | Existing sensor GPIO/timing implementation and batch API. |
 | `firmware/prj.conf` | GPIO and USB console; networking/Bluetooth disabled. |
 | `firmware/CMakeLists.txt` | Compiles only main.c and moisture.c. |
@@ -165,10 +181,12 @@ monitor before resetting/flashing. Use a USB data cable. The product string is
 
 ## Scope and validation
 
-The application/main loop, source list, configuration, percentage helper and documentation
-changed. The source branch's sensor pin assignments, measurement sequence,
-timeouts and raw readings are preserved. USB/RTOS interrupts can still affect
-software timing; this branch is a debugging aid, not a timing calibration.
+The debug application now uses TIMER2 at 1 MHz, a 50 ms discharge hold, a 10 ms
+charge timeout and one-second batch deadlines. GPIO pins, the 10 us release
+delay, filtering and provisional endpoints are retained. The changed timer can
+change the reported raw readings; compare new logs and recheck calibration
+before interpreting percentages. USB/RTOS interrupts can still affect software
+timing; this branch is a debugging aid, not a timing calibration.
 No builds or hardware tests were run for this change; build and validate on your
 sensor board. The Pi/OTBR and other branches are unchanged. Return to the network
 application with `git switch nrf_moisture_node` and rebuild it separately.

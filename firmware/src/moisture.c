@@ -2,6 +2,7 @@
 
 #include <errno.h>
 #include <zephyr/device.h>
+#include <zephyr/drivers/counter.h>
 #include <zephyr/drivers/gpio.h>
 #include <zephyr/kernel.h>
 #include <zephyr/sys/printk.h>
@@ -11,8 +12,9 @@
 #define GPIO_DISCHARGE   24
 
 #define TIMEOUT_US    10000
-#define DISCHARGE_HOLD_MS  100
+#define DISCHARGE_HOLD_MS  50
 static const struct device *const gpio_port = DEVICE_DT_GET(DT_NODELABEL(gpio0));
+static const struct device *const charge_timer = DEVICE_DT_GET(DT_NODELABEL(timer2));
 
 /* Twice the median preserves half-microsecond quartiles without floating point. */
 static int64_t median_twice(const int64_t *sorted, int count)
@@ -126,30 +128,58 @@ static int64_t measure_sensor_us(void)
         return -1;
     }
 
+    /* TIMER2 ticks once per microsecond; do not use the 32768 Hz system RTC. */
+    uint32_t start_ticks;
+    uint32_t now_ticks;
+    int64_t charge_time_us = -1;
+
+    if (counter_start(charge_timer) < 0) {
+        printk("Charge timer start failed\n");
+        return -1;
+    }
+    if (counter_get_value(charge_timer, &start_ticks) < 0) {
+        goto timer_read_error;
+    }
+
     // Start charging through 1 MΩ
-    uint32_t start_cycles = k_cycle_get_32();
     gpio_pin_set(gpio_port, GPIO_CHARGE, 1);
 
     while (gpio_pin_get(gpio_port, GPIO_SENSE) == 0)
     {
-        int64_t elapsed_us = k_cyc_to_us_floor64((uint32_t)(k_cycle_get_32() - start_cycles));
+        if (counter_get_value(charge_timer, &now_ticks) < 0) {
+            goto timer_read_error;
+        }
+        uint32_t elapsed_us = now_ticks - start_ticks;
 
         if (elapsed_us > TIMEOUT_US)
         {
             gpio_pin_set(gpio_port, GPIO_CHARGE, 0);
             printk("Sensor did not reach HIGH within %d us\n", TIMEOUT_US);
-            return -1;
+            goto done;
         }
 
         // Keep microsecond timing; the short timeout bounds this busy wait.
     }
 
-    int64_t charge_time_us = k_cyc_to_us_floor64((uint32_t)(k_cycle_get_32() - start_cycles));
+    if (counter_get_value(charge_timer, &now_ticks) < 0) {
+        goto timer_read_error;
+    }
+    charge_time_us = (uint32_t)(now_ticks - start_ticks);
 
-    // Stop charging
+done:
+    /* Stop both charging and the high-frequency timer, including on failure. */
     gpio_pin_set(gpio_port, GPIO_CHARGE, 0);
+    if (counter_stop(charge_timer) < 0) {
+        printk("Charge timer stop failed\n");
+        return -1;
+    }
 
     return charge_time_us;
+
+timer_read_error:
+    gpio_pin_set(gpio_port, GPIO_CHARGE, 0);
+    printk("Charge timer read failed\n");
+    goto done;
 }
 
 int ping_moisture_sensor(struct moisture_samples *samples)
@@ -170,6 +200,16 @@ int ping_moisture_sensor(struct moisture_samples *samples)
     {
         printk("GPIO0 controller is not ready\n");
         return -ENODEV;
+    }
+
+    if (!device_is_ready(charge_timer)) {
+        printk("Charge timer is not ready\n");
+        return -ENODEV;
+    }
+    if (counter_get_frequency(charge_timer) != 1000000U ||
+        counter_get_max_top_value(charge_timer) != UINT32_MAX) {
+        printk("Charge timer requires 1 MHz and 32-bit counting\n");
+        return -EINVAL;
     }
 
     if (gpio_pin_configure(gpio_port, GPIO_DISCHARGE, GPIO_OUTPUT_LOW) < 0 ||

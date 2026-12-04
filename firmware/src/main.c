@@ -10,7 +10,7 @@
 
 #include "moisture.h"
 
-#define SAMPLE_INTERVAL_MS 2000
+#define SAMPLE_INTERVAL_MS 1000
 
 BUILD_ASSERT(DT_NODE_HAS_COMPAT(DT_CHOSEN(zephyr_console), zephyr_cdc_acm_uart),
              "This application requires a USB CDC ACM console");
@@ -49,6 +49,7 @@ int main(void)
                 printk("Board: %s | UF2 application | USB console ready\n",
                        CONFIG_BOARD_TARGET);
                 printk("SENSE=P0.22 CHARGE=P0.20 DISCHARGE=P0.24\n");
+                printk("Charge timer=TIMER2 at 1 MHz; discharge=50 ms; timeout=10000 us\n");
                 printk("%d raw charge times every %d ms; -1=failed sample; %d.%dx IQR filter\n",
                        MOISTURE_SAMPLE_COUNT, SAMPLE_INTERVAL_MS,
                        MOISTURE_IQR_MULTIPLIER_TENTHS / 10,
