@@ -969,3 +969,34 @@ check MOSFET pinout/orientation, wiring and leakage/shorts. Continued low voltag
 would require checking resistor continuity/value (power off, one lead isolated
 if necessary), node wiring and the GPIO input. Do not bypass the resistor or
 assume a failed part before this isolation. Firmware and settings are unchanged.
+
+## 28. Schematic review: Q1 pin mapping concern (2026-12-04)
+
+The user supplied `Screenshot 2026-12-04 171213.jpg`. It shows R1=1 Mohm from
+CHARGE to the common sense/capacitor/discharge junction, R3=1 kohm from that
+junction to controller SENSE, Q1 marked 2N7002K, and a 470 kohm gate pulldown.
+Selectable reference capacitors share a ground rail and attach through jumpers.
+
+Q1's drawing appears to number the grounded terminal 3 and the node-side
+terminal 2, with gate 1. The manufacturer's 2N7002K SOT-23 pin assignment is
+1=gate, 2=source, 3=drain. A conventional N-channel low-side discharge circuit
+requires pin 2/source at GND and pin 3/drain at the sensing junction. Confirm
+the actual manufacturer/package, symbol-to-footprint mapping and physical
+wiring before correcting anything: the screenshot alone does not establish how
+the assembled circuit is connected.
+
+If the real source/drain connections follow the apparent numbering in the
+image, the intrinsic diode can conduct from the sensing node to ground with
+the gate LOW, preventing the expected charging behavior. That is a credible
+schematic fault but not a full explanation of an almost zero-millivolt reading
+by itself. A forward-biased diode need not clamp exactly at zero. The proposed
+MOSFET-isolation measurement remains useful to verify the actual fault.
+
+Also verify capacitor selection: only the intended reference jumper should be
+closed, along with the common bank connection. Multiple selected capacitors
+are in parallel and add. This alone would not explain a node staying at ground
+through a full 15-second CHARGING hold. R3's two sides are distinct measurement
+points; a fault/clamp on the controller SENSE side can load the common node
+through that resistor. Neither the circuit nor firmware was changed for review.
+
+Source: [Vishay 2N7002K datasheet, pin assignment](https://www.vishay.com/docs/71333/2n7002k.pdf).
