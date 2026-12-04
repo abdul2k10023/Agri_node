@@ -1060,3 +1060,26 @@ not proof that no transient occurred and not full characterization of this
 board. No code change, build or electrical intervention was made by the agent.
 
 Reference: [Vishay 2N7002K datasheet](https://www.vishay.com/docs/71333/2n7002k.pdf).
+
+## 31. Resume normal sampling after Q1 replacement (2026-12-04)
+
+The user reports the anomalous transitions in section 30 did not recur in later
+slow-test traces, and approved returning to normal sensor readings while keeping
+100 ms discharge. `sensor_debug` commit `f117ecd` sets
+`CONFIG_MOISTURE_SLOW_GPIO_TEST=n`; the optional test remains available by
+setting it to `y` and rebuilding/flashing. Normal sampling uses the restored RTC
+timer, ten readings per two-second batch, 100 ms discharge, 10 us release and
+10000 us charge timeout. Measurement/filter source and calibration are unchanged.
+
+The user asked whether holding discharge ON for 100 ms damaged Q1. In the shown
+circuit/normal sequence, CHARGE is LOW during discharge. The initial capacitor
+discharge current falls as the node empties; a HIGH gate does not imply a
+continuous large drain current or continuous gate power. A healthy MOSFET may
+remain ON when electrical/thermal limits are respected. Duration alone is not
+evidence of damage. Faults, transients and replacement/resoldering effects remain
+unresolved; the old device was not independently characterized. Do not assign
+the failure to the clock or 100 ms hold without supporting measurements.
+
+No build, flash or post-replacement normal-readings capture was run by the agent.
+Results remain pending user build/flash. All earlier records are retained and
+the network firmware is unchanged by disabling this debug-only test mode.
