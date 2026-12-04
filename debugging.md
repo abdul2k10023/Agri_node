@@ -866,3 +866,24 @@ failures, diagnostic observations and earlier rollback. They are historical
 records, not instructions describing the currently restored debug firmware.
 Future source rollbacks should preserve this log and append what was reverted.
 This documentation correction does not change either branch's firmware.
+
+## 24. Original probe still fails after rollback (2026-12-04)
+
+The user reports restoring the previous hardware wiring. An eight-second COM13
+check confirms the old-style debug banner and repeated `Sensor did not reach
+HIGH within 10000 us`; complete fresh batches 28..31 have all ten samples -1.
+The active firmware source matches the pre-today baseline `b026e12` and uses
+RTC measurement, 100 ms discharge and two-second batches. The user clarified
+that the actual moisture probe is connected and test-capacitor wiring removed.
+
+The 100 nF reference needed about 85 ms and could not work with the restored
+10 ms timeout, but that does not explain the present probe failure: earlier
+probe measurements were near 1 ms. The failure remains open. Do not equate
+restored source or software output latches with verified external pin voltages.
+The next step is checking the CHARGE output, SENSE node and MOSFET discharge
+release electrically. A slow, explicitly approved GPIO state test may help if
+only a multimeter is available; increasing timeouts again is not a diagnosis.
+
+No measurement changes, build or flash were performed for this check. COM13 was
+closed after capture. The probe's physical condition/wiring was user-reported,
+not independently measured by the agent.
