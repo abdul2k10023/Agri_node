@@ -600,3 +600,32 @@ measurement resolution; further IQR tightening is not the next diagnostic step.
 Artifacts: `build/diagnostics/com13_sub1nf_20261204.log` and the matching `.json`
 under the ignored build directory. Serial access was closed when capture ended.
 No source changes, build or flash were performed; only these notes were added.
+
+## 15. Claimed 1 nF replacement fails to reach HIGH (2026-12-04)
+
+The user installed a stated 1 nF capacitor and increased the local debug timeout
+to 150000 us. A 15-second COM13 capture confirmed that the running firmware
+reports `Sensor did not reach HIGH within 150000 us`. Complete fresh batches
+25..27 had all ten readings -1, status -5, valid/accepted counts zero, and no
+average/percentage. Thus this is a failure before filtering, not IQR rejection
+or merely a source setting that was never flashed. The local user edit was
+preserved uncommitted. No firmware changes or builds were made by the agent.
+
+For unchanged R, threshold and wiring, a true 1 nF reference would charge much
+faster than the previously working 100 nF reference: scaling its roughly
+84.7 ms result gives roughly 0.85 ms, not over 150 ms. This is an approximate
+comparison, not a component measurement. More timeout is not the next fix.
+Check capacitor value/marking, misplaced breadboard connections, the 1 Mohm
+charge path, accidental shorts/leakage and whether discharge is actually
+released. Reinstall a previously working reference without changing other
+wiring to distinguish component placement from a broader circuit change.
+Standard three-digit markings: 102 = 1 nF, 104 = 100 nF, 105 = 1 uF.
+
+All-timeout batches spend about 1.5 seconds charging plus one second discharging.
+They miss the next two-second deadline and the observed completed batches are
+about four seconds apart. This is consistent with the existing skip-missed-
+deadlines behavior, not a new sampling schedule. Scope CHARGE/SENSE/discharge
+control if replacement checks do not isolate the fault.
+
+Capture artifact: `build/diagnostics/com13_1nf_timeout_20261204.log` (ignored).
+The serial port was closed after capture; no background reader remains.
