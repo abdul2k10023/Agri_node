@@ -745,3 +745,43 @@ charging. If those are correct, inspect the ramp and discharge-release voltage
 with a scope. Neither a timer defect nor a hardware fault is confirmed. No
 measurement source changes were made; the user's timeout edit remains local.
 Serial access was closed after the short check.
+
+## 20. Timer/GPIO diagnostic build (2026-12-04, results pending)
+
+With user approval, `sensor_debug` commit `4c7ca8e` adds a one-time three-round
+TIMER2 sanity check. Each round starts, reads, waits with `k_busy_wait(1000)`,
+reads and stops. It stores API return codes, tick difference, an independent RTC
+elapsed-time estimate, and actual TIMER2 prescaler/mode/bitmode register values.
+Expected elapsed ticks and RTC microseconds are near 1000, with allowance for
+interrupts, API overhead and RTC quantization. Register values should remain
+prescaler=4, mode=0 (timer), bitmode=3 (32-bit) through stop/start cycles.
+This is not a precision frequency measurement or a confirmed fix.
+
+The test runs once after GPIO/timer readiness and initialization, while charging
+and discharge outputs are LOW. Results are saved until a terminal opens and
+replayed when it opens again, without rerunning the test. The first sample of
+each batch also saves up to three GPIO snapshots: after discharge, after release,
+and at HIGH or timeout. Saved output command return codes, CHARGE/DISCHARGE
+output latches and SENSE input are printed only after the batch.
+
+Expected output latch pairs are 0/1 during discharge, 0/0 after release and 1/0
+while charging ends. Output pins may have disconnected input buffers, so these
+are explicitly output-latch reads, not proof of actual capacitor/pin voltages.
+Additional snapshot reads introduce small overhead in the first sample; no
+diagnostic printing occurs while that sample is charging. Missing stages may
+indicate an earlier return path. GPIO command failures are reported rather than
+silently inferred from the configured pin values.
+
+The banner now obtains discharge, release, timeout and timer-frequency settings
+through `moisture_get_timing()`, using the actual measurement constants. The
+user's current 100000 us timeout is preserved and included in this debug commit;
+50 ms discharge, 10 us release, one-second target interval, filtering and
+calibration remain as configured. At this timeout, failing batches can take
+about 1.5 seconds and skip to the next available one-second deadline.
+
+Static checks verified pinned HAL accessor declarations, no printing in saved
+timer/GPIO capture helpers, unchanged filter/conversion code and the shared
+banner settings. No build, flash or post-change serial test was run. After the
+user builds/flashes, collect the three `Timer diag` lines and `GPIO diag` stages
+before choosing a timer, GPIO or analog-circuit fix. Network firmware is not
+modified by this diagnostic build.
