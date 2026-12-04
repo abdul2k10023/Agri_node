@@ -1166,3 +1166,61 @@ used to quantify leakage; account for its input resistance.
 Keep the current discharge/filter configuration while collecting connected-
 probe comparisons. No code/calibration changes or additional tests were made.
 Source: [Vishay 2N7002K datasheet](https://www.vishay.com/docs/71333/2n7002k.pdf).
+
+## 35. Post-replacement soil oscillation persists (2026-12-04)
+
+After reporting quieter connected-probe water/soil tests, the user supplied
+consecutive soil batches 232..336, uptime 463379..671379 ms (105 batches over
+208 seconds), with restored normal debug settings. The closing next line is
+truncated and excluded. Power source, actual temperature/supply waveforms and
+grounding are still unspecified; a follow-up asks about PC USB/separate power
+and a laptop charger. No fresh agent serial capture was performed.
+
+All shown acquisition/filter statuses are zero, with ten valid readings per
+batch; accepted counts span 6..10. Supplied raw values span 457..854 us.
+The 105 filtered averages span 542..704 us, mean 616.76 us, a 162 us
+peak-to-peak excursion (26.27% of that mean). Displayed percentages span 36..47.
+These are relative wetness values from provisional endpoints, not independently
+measured soil moisture percentages.
+
+| Batch | Uptime ms | Accepted | Filtered average us |
+| --- | --- | --- | --- |
+| 232 | 463379 | 10 | 557 |
+| 255 | 509380 | 10 | 698 |
+| 280 | 559378 | 10 | 542 |
+| 296 | 591380 | 10 | 704 |
+| 313 | 625379 | 10 | 551 |
+| 329 | 657380 | 10 | 698 |
+| 336 | 671379 | 10 | 597 |
+
+The drift is present in raw readings: batch 280 has
+`579,549,579,549,549,549,549,518,488,518`, and batch 296 has
+`671,671,671,701,701,701,762,793,732,640`. Both accept all ten. IQR is not
+creating the broad movement, although rejection changes some batch averages.
+The two later high groups (296/329) are 66 seconds apart, as are low examples
+280/313; the earlier high example 255 is 82 seconds before 296. This supports
+quasi-periodic structure, not an established fixed 66-second frequency.
+Within-batch features also move in acquisition order. RTC quantization remains
+visible but a single 30.5 us quantum does not explain the complete 162 us
+average swing.
+
+Q1 replacement restored charging but did not eliminate this soil waveform.
+Candidate effects include electrical coupling/ground reference, supply
+variation, leakage/threshold changes and interactions with the sampling phase;
+none has been measured as the cause. A beat between periodic interference and
+sampling could produce a slow apparent cycle, but these logs do not establish
+50/60 Hz pickup or justify a mains-specific notch filter.
+
+Next change one test condition at a time: document power/charger connections,
+compare power/grounding conditions where practical, and place a stable reference
+at the far end of the exact probe leads rather than near the controller. If
+using a laptop, unplugging its charger while retaining USB logging is a useful
+comparison. Adding battery power while leaving PC USB ground connected does
+not isolate that coupling path. A true isolated-power comparison needs isolated
+logging or a separate recording arrangement. Keep probe, depth, leads and
+current discharge/filter settings fixed during each comparison. Do not mask
+this coordinated drift merely by tightening IQR or recalibrating endpoints.
+
+Only documentation changed. General capacitive-sensing references support
+checking parasitic coupling and grounding, not a diagnosis of this circuit:
+[TI active shielding application report](https://www.ti.com/lit/an/snoa926a/snoa926a.pdf).
