@@ -699,3 +699,24 @@ actual threshold-crossing voltage. The 100 nF reference is not suitable for
 this check because its earlier 85 ms charge exceeds the reset 10 ms timeout.
 Scope CHARGE, SENSE and discharge gate if needed. No further code changes,
 timeout increase, build or serial capture were performed for this entry.
+
+## 18. Stated 10 nF reference also times out (2026-12-04)
+
+The user reports the same failure after connecting a stated 10 nF capacitor
+with the new 1 MHz firmware and 10000 us timeout. No fresh raw capture was taken
+for this report. Scaling the earlier 100 nF result suggests about 8.5 ms, close
+to the timeout; component tolerance, threshold or connections may change that
+estimate. This reference therefore does not conclusively demonstrate a timer
+fault or a hardware fault.
+
+The pinned Zephyr Nordic counter driver starts the TIMER with START, captures
+its value into a CC register on reads and stops with SHUTDOWN (or STOP/CLEAR on
+other devices). The source review alone did not identify a confirmed defect.
+Before further timeout increases or hardware changes, propose a one-time
+three-round start/read/known approximately 1 ms wait/read/stop diagnostic. Print
+the measured tick difference for each round, including after stop/start, to
+check actual progression rather than relying solely on the configured frequency.
+Optionally print TIMER mode/prescaler/bit width. Do not equate 1 us timer
+resolution with guaranteed GPIO timestamp accuracy.
+
+No diagnostic implementation or measurement changes were made without approval.
