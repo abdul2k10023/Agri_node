@@ -720,3 +720,28 @@ Optionally print TIMER mode/prescaler/bit width. Do not equate 1 us timer
 resolution with guaranteed GPIO timestamp accuracy.
 
 No diagnostic implementation or measurement changes were made without approval.
+
+## 19. Previously working 100 nF reference fails with new timer (2026-12-04)
+
+The user reconnected the previously working 100 nF reference and raised the
+local debug timeout to 100000 us. A short 12-second COM13 check confirmed
+`Sensor did not reach HIGH within 100000 us`, with all ten samples failing in
+complete batches 25..30 (uptime 49885..59882 ms, about two seconds apart).
+The counter start/read readiness checks do not report an error. This failure
+at the previously successful reference value/time allowance makes verification
+of the new timing/charging path a priority before attributing the issue to the
+probe or requesting further component swaps. The discharge hold is now 50 ms,
+so the setup is not identical to the earlier 100 ms hold.
+
+The banner incorrectly still says `timeout=10000 us`: that text was hardcoded
+when the timer trial was added. Actual timeout-error messages use the edited
+100000 us constant. This is a logging defect, not evidence that the shorter
+timeout is being used. Proposed diagnostic work should derive displayed timing
+settings from the same constants rather than duplicating them in main.c.
+
+Next proposed checks are the approximately 1 ms timer progression test across
+stop/start cycles, and CHARGE/DISCHARGE/SENSE GPIO return values/readback during
+charging. If those are correct, inspect the ramp and discharge-release voltage
+with a scope. Neither a timer defect nor a hardware fault is confirmed. No
+measurement source changes were made; the user's timeout edit remains local.
+Serial access was closed after the short check.
