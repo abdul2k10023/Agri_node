@@ -1083,3 +1083,27 @@ the failure to the clock or 100 ms hold without supporting measurements.
 No build, flash or post-replacement normal-readings capture was run by the agent.
 Results remain pending user build/flash. All earlier records are retained and
 the network firmware is unchanged by disabling this debug-only test mode.
+
+## 32. Normal sampling resumes with all readings 30 us (2026-12-04)
+
+The user supplied normal `sensor_debug` batches 6..12 (uptime 11376..23373 ms)
+after Q1 replacement and disabling the slow test. All 70 raw readings are
+30 us, status/filter status 0, ten valid/accepted samples, average 30 us and
+displayed moisture 0%. The earlier all-timeout behavior is absent in this trace.
+Probe medium, jumper/connection state and actual capacitance are not yet
+confirmed for this capture; a follow-up asks whether it is in air, soil or water.
+
+In this restored RTC build, 30 us is one 32768 Hz tick after floor conversion.
+It means the detected LOW-to-HIGH transition is fast at the available timing
+resolution, not that every analog charge time is precisely 30 us or that
+moisture is physically zero. The configured dry endpoint is 30 us, so the
+percentage formula necessarily reports 0%. IQR accepts identical values but
+does not validate correct probe connection or environmental response.
+
+A dry probe may produce short times; an open probe path can also leave only
+stray/input capacitance and charge quickly. Compare unchanged wiring with the
+insulated sensing area in air versus water/soil. If the result stays at 30 us
+in both conditions, check the probe connection/jumper (JP1 in the supplied
+schematic), ground and unintended reference-capacitor selection before declaring
+the sensor fixed or adjusting calibration. No source changes, build or agent
+serial capture were made for this entry.
