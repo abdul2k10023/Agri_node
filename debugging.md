@@ -887,3 +887,42 @@ only a multimeter is available; increasing timeouts again is not a diagnosis.
 No measurement changes, build or flash were performed for this check. COM13 was
 closed after capture. The probe's physical condition/wiring was user-reported,
 not independently measured by the agent.
+
+## 25. Slow GPIO test for multimeter checks (2026-12-04, readings pending)
+
+The user reports the same failure with flashed `nrf_moisture_node` and says the
+controller/probe wiring passes their checks. They have a multimeter and approved
+a slow GPIO test. Correct continuity or output latches alone do not establish
+charging/discharging voltages under operation; no component fault is confirmed.
+
+The new test is implemented separately on `sensor_debug` in
+`firmware/src/moisture_gpio_test.c/.h`. The application Kconfig switch
+`CONFIG_MOISTURE_SLOW_GPIO_TEST=y` currently enables it. Main enters this loop
+after LED setup, replacing normal sampling; CMake includes the test source only
+when enabled. No changes were made to `moisture.c` measurement/filter logic.
+
+The three states repeat for 15 seconds each:
+
+| State | P0.20 CHARGE expected | P0.24 DISCHARGE expected | SENSE P0.22 |
+| --- | --- | --- | --- |
+| DISCHARGE | 0 V | VDD | Near 0 V |
+| RELEASED | 0 V | 0 V | Should remain LOW after discharge |
+| CHARGING | VDD | 0 V | Should rise toward VDD with a working charge path |
+
+The meter uses DC volts, black lead to common circuit ground, and red lead to
+one listed point at a time. VDD is the actual logic supply, normally around
+3.3 V. Compare CHARGE at the GPIO and resistor input, then the resistor output/
+capacitor/SENSE node and MOSFET gate. The terminal prints commanded states,
+seconds remaining and a digital SENSE reading, not voltage measurements.
+
+State transitions turn CHARGE LOW before changing discharge. GPIO command
+errors stop the loop and request CHARGE LOW/discharge HIGH. States continue
+cycling without an open terminal; the current stage is announced upon opening
+the monitor. No normal LED heartbeat, charge times or percentages run in this
+mode. Set the config option to `n`, rebuild and flash to restore sampling.
+
+The user must build/flash `sensor_debug` for this test; the network image is
+unchanged. Static diff/route checks passed; no build, flash or multimeter
+measurements were performed by the agent. Record the three measured voltages
+for each state before choosing a circuit or firmware fix. All prior debugging
+history is retained.
