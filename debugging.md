@@ -825,3 +825,26 @@ scope is available. Do not select another timer/timeout change without evidence.
 
 Artifact: `build/diagnostics/com13_timer_gpio_20261204.log` (ignored). Serial
 access was closed after capture. No firmware changes, build or flash occurred.
+
+## 22. Restore the earlier working setup for comparison (2026-12-04)
+
+The user requested returning to the previous timer and settings to isolate the
+regression. On `sensor_debug`, the pre-TIMER2 implementation from `b026e12` was
+restored, retaining the 100000 us timeout used in the successful 100 nF capture.
+It uses `k_cycle_get_32()`/RTC conversion, a 100 ms discharge hold, a 10 us release
+delay, ten samples and two-second start-to-start batch deadlines. TIMER2's
+`app.overlay`, the counter enable option and temporary timer/GPIO diagnostics
+were removed. Pins, filter and provisional calibration are unchanged.
+
+A static comparison confirms the measurement source matches `b026e12` exactly
+apart from the retained timeout (100000 rather than that commit's 10000 us).
+The user must perform a clean rebuild to discard cached overlay configuration,
+then flash and repeat the same reference-capacitor test without changing wiring.
+No build, flash or post-rollback serial capture was performed by the agent.
+
+This restores several settings together to recover a known baseline. If the
+reference works again, it does not alone identify which change caused the
+failure. A next controlled trial would change only the measurement timer while
+keeping the 100 ms discharge and two-second interval. If the restored baseline
+still fails, investigate wiring/component and electrical state independently
+of the timer trial. Network firmware is unchanged by this rollback.
