@@ -10,7 +10,7 @@
 
 #include "moisture.h"
 
-#define SAMPLE_INTERVAL_MS 1000
+#define SAMPLE_INTERVAL_MS 2000
 
 BUILD_ASSERT(DT_NODE_HAS_COMPAT(DT_CHOSEN(zephyr_console), zephyr_cdc_acm_uart),
              "This application requires a USB CDC ACM console");
@@ -49,10 +49,6 @@ int main(void)
                 printk("Board: %s | UF2 application | USB console ready\n",
                        CONFIG_BOARD_TARGET);
                 printk("SENSE=P0.22 CHARGE=P0.20 DISCHARGE=P0.24\n");
-                struct moisture_timing timing = moisture_get_timing();
-                printk("Charge timer=TIMER2 at %" PRIu32 " Hz; discharge=%" PRIu32
-                       " ms; release=%" PRIu32 " us; timeout=%" PRIu32 " us\n",
-                       timing.timer_hz, timing.discharge_ms, timing.release_us, timing.timeout_us);
                 printk("%d raw charge times every %d ms; -1=failed sample; %d.%dx IQR filter\n",
                        MOISTURE_SAMPLE_COUNT, SAMPLE_INTERVAL_MS,
                        MOISTURE_IQR_MULTIPLIER_TENTHS / 10,
@@ -70,7 +66,6 @@ int main(void)
         int percent = filter_status == 0 ? moisture_percent(summary.average_us) : -1;
         ++batch;
         if (terminal_open) {
-            moisture_print_diagnostics(!terminal_was_open);
             printk("uptime=%" PRId64 " ms batch=%" PRIu32 " status=%d us=",
                    k_uptime_get(), batch, status);
             for (int i = 0; i < MOISTURE_SAMPLE_COUNT; ++i) {

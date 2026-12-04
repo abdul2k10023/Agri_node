@@ -2,7 +2,6 @@
 #define MOIST_NODE_MOISTURE_H
 
 #include <stdint.h>
-#include <stdbool.h>
 
 #define MOISTURE_SAMPLE_COUNT 10
 /* Multiplier in tenths: 15 means 1.5 x IQR. */
@@ -18,17 +17,6 @@ struct moisture_samples {
     /* Raw charge times in microseconds; -1 marks a failed measurement. */
     int64_t elapsed_us[MOISTURE_SAMPLE_COUNT];
 };
-
-struct moisture_timing {
-    uint32_t timer_hz;
-    uint32_t discharge_ms;
-    uint32_t release_us;
-    uint32_t timeout_us;
-};
-
-struct moisture_timing moisture_get_timing(void);
-/* Print saved diagnostics after a batch; true also replays the one-time timer test. */
-void moisture_print_diagnostics(bool include_timer_test);
 
 struct moisture_summary {
     int valid_count;

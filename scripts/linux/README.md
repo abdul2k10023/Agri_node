@@ -3,10 +3,8 @@
 Run from the Agri_node checkout on the `sensor_debug` branch. This image prints
 ten raw moisture charge times, the 1.5 x IQR filtered average (minimum margin
 40 us) and one moisture
-percentage over USB every second; it does not use
-OpenThread or radio communication. GPIO pins are unchanged. Charge timing now
-uses TIMER2 at 1 MHz, a 50 ms discharge hold and the current 100000 us charge
-timeout. Temporary timer/GPIO diagnostics are described in the main README.
+percentage over USB every two seconds; it does not use
+OpenThread or radio communication. Measurement pins and logic are unchanged.
 
 ```bash
 bash scripts/linux/install.sh

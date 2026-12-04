@@ -1,7 +1,0 @@
-/* Dedicated charge-time counter: 16 MHz / 2^4 = 1 MHz (1 us per tick).
- * Leave Zephyr's RTC system timer unchanged.
- */
-&timer2 {
-    status = "okay";
-    prescaler = <4>;
-};
