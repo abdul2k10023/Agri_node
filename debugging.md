@@ -1,6 +1,6 @@
 # Agri_node debugging log
 
-2026-11-29 to 2026-12-02
+2026-11-29 to 2026-12-04
 
 Sections 1-4 preserve the debugging record copied from the Linux checkout at
 `9536f16`. Commit IDs in those sections belong to that checkout's local history;
@@ -497,3 +497,71 @@ signal or a circuit problem.
 
 Only documentation changed for this update. No build, filter, GPIO, calibration
 or timing changes were made.
+
+## 13. Direct COM13 capture with a 100 nF reference (2026-12-04)
+
+The user replaced the probe with a stated fixed 100 nF capacitor and authorized
+direct observation of COM13 using the saved code settings. The checkout was
+`sensor_debug` with an existing user edit increasing `TIMEOUT_US` from 10000 to
+100000. `DISCHARGE_HOLD_MS` was 100, release delay 10 us, ten samples per batch,
+and the batch interval 2000 ms. That timeout edit was preserved uncommitted; it
+was not applied to the committed network firmware or bundled into this entry.
+No build, flash, reset or source modification was performed for this test.
+
+A read-only serial capture used the existing Python/pySerial installation,
+115200 baud and DTR active, matching the monitor. Capture ran for 90 seconds.
+One old buffered batch (146, uptime 292213 ms) arrived before the new console
+banner; it was retained in the raw log but excluded from fresh-sample statistics.
+Fresh batches 188..231 span uptime 376204..462202 ms, about 86 seconds.
+
+| Metric | Fresh capture result |
+| --- | --- |
+| Batches / raw readings | 44 / 440 |
+| Acquisition failures / failed samples | 0 / 0 |
+| Raw range | 84228..84838 us |
+| Raw mean / population standard deviation | 84677.46 / 59.96 us |
+| Filtered-average range | 84646..84740 us |
+| Mean of filtered batch averages | 84682.07 us |
+| Filtered-average population standard deviation | 18.43 us |
+| Filtered-average peak-to-peak / mean | 0.111% |
+| Accepted readings per batch | 7..10 |
+| Mean of first ten / last ten batch averages | 84702.9 / 84671.1 us |
+
+Representative fresh batch 189:
+
+```text
+uptime=378202 ms batch=189 status=0 us=84747,84716,84686,84686,84686,84686,84686,84686,84838,84747 valid=10 accepted=10 filter_status=0 average_us=84716 moisture_pct=100 LED=heartbeat running
+```
+
+The logged last batch (231) averaged 84667 us. The 100 nF capture is much
+steadier in relative terms than the supplied soil traces; it does not show a
+comparable large repeating excursion over this window. A small drift remains,
+and the 30/31 us RTC quantization is still visible. This finite capture does
+not establish overnight stability or eliminate all periodic components.
+
+With a nominal 1 Mohm charging resistor and 100 nF, RC is 100 ms. A measured
+threshold-crossing time around 84.7 ms is compatible with an RC charge ramp;
+the actual time also depends on the GPIO switching threshold, component values
+and initial voltage. A time constant is not necessarily the time to GPIO HIGH.
+Ten 100 ms discharge holds plus ten approximately 84.7 ms charges occupy about
+1.85 seconds before other overhead, leaving limited room in a two-second batch
+period. These readings fit the 100 ms user-selected charge timeout.
+
+The displayed moisture percentage is always 100 because the old wet endpoint
+is only 1450 us. It is just clamping and has no moisture/calibration meaning
+for this reference-capacitor test. Evaluate raw times and their averages.
+
+Important limitation: the probe previously crossed its threshold near 1 ms,
+whereas this reference takes about 85 ms. Longer charging changes sensitivity
+to interference and relative timing errors. Therefore a stable 100 nF test does
+not prove the probe is defective, prove complete discharge, or clear all
+software/timing issues at the original timescale. A next useful control is a
+fixed capacitor around 1..2 nF, chosen to produce a charge time closer to the
+soil probe while retaining the same timing and physical wiring. Compare that
+result before selecting a filter or changing the charging circuit.
+
+Local capture artifacts (ignored build directory, not committed):
+`build/diagnostics/com13_100nf_20261204.log` contains the received console text;
+`build/diagnostics/com13_100nf_20261204.json` contains fresh rows and statistics.
+These are diagnostic artifacts, not a firmware build. Only this documentation
+was changed and committed. Serial access was closed after capture.
