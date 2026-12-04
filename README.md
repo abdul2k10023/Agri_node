@@ -5,11 +5,13 @@ measurement image. OpenThread, UDP, SRP, network keys and Bluetooth are removed
 or disabled. No Pi, receiver, radio RCP, network connection or application
 handshake is needed.
 
-## Current mode: slow GPIO test for a multimeter
+## Optional slow GPIO test for a multimeter
 
-`CONFIG_MOISTURE_SLOW_GPIO_TEST=y` in `firmware/prj.conf` currently replaces
-normal sampling with the test below. It runs on `sensor_debug`, not on the
-network image. No moisture readings are collected in this mode.
+Normal sampling is enabled: `CONFIG_MOISTURE_SLOW_GPIO_TEST=n` in
+`firmware/prj.conf`. It retains RTC timing, 100 ms discharge, 10 us release,
+10000 us charge timeout and two-second ten-reading batches. To run the optional
+test below, set the option to `y`, rebuild and flash. It runs on `sensor_debug`,
+not on the network image. No moisture readings are collected in that test mode.
 
 Set the meter to DC volts and leave its black lead on the circuit's common GND.
 Measure the listed pins with the red lead. VDD means the controller's logic
