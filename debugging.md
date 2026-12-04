@@ -926,3 +926,29 @@ unchanged. Static diff/route checks passed; no build, flash or multimeter
 measurements were performed by the agent. Record the three measured voltages
 for each state before choosing a circuit or firmware fix. All prior debugging
 history is retained.
+
+## 26. SENSE remains near ground in slow test (2026-12-04)
+
+The user reports the slow GPIO states work as expected except SENSE, which
+does not rise and measures approximately 0.1..0.2 mV (explicitly millivolts, not
+0.1..0.2 V), mostly noise. Exact CHARGE/DISCHARGE voltages were not supplied.
+During a 15-second CHARGING hold, this localizes the next investigation to the
+physical charge/SENSE path: the expected ramp is not present at the measured
+point. It is not evidence that more IQR filtering or a different timer fixes it.
+
+Next isolate the circuit, powering off before changing connections:
+
+1. During CHARGING, measure both ends of the charging resistor relative to the
+   same circuit GND, not only P0.20. Verify the CHARGE-side resistor terminal
+   receives the expected supply voltage. If it does not, inspect that connection.
+2. Disconnect only the probe, leaving the resistor/SENSE junction and GPIO input
+   connected. Reapply power and observe the CHARGING state. If SENSE now rises,
+   investigate the probe, its leads and leakage/shorts at exposed terminals.
+3. If it stays near ground, isolate the discharge MOSFET's drain from the SENSE
+   junction and repeat. If that releases the node, check MOSFET pinout/orientation,
+   wiring and drain-source faults. If the node is still low, check the resistor
+   and sense-node wiring/input for an open charge path or ground clamp. Measure
+   resistor value with power off, isolating a lead if parallel paths affect it.
+
+These are proposed isolation tests, not completed findings or a confirmed faulty
+part. No source changes, build, flash or agent voltage measurements were made.
