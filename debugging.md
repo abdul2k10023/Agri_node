@@ -952,3 +952,20 @@ Next isolate the circuit, powering off before changing connections:
 
 These are proposed isolation tests, not completed findings or a confirmed faulty
 part. No source changes, build, flash or agent voltage measurements were made.
+
+## 27. Probe disconnected; SENSE still near ground (2026-12-04)
+
+During the slow CHARGING state, the user measured about 3.3 V at one charging-
+resistor terminal and almost zero at the SENSE-side terminal. After disconnecting
+the moisture probe, the same resistor voltages and low SENSE reading remained.
+This verifies supply voltage at the resistor input and shows that the probe
+alone does not explain the low node. It does not distinguish an open resistor/
+connection from a ground clamp downstream.
+
+Next proposed isolation: power off, disconnect the discharge MOSFET from the
+SENSE junction, keeping the resistor and controller SENSE input connected, then
+power on and observe CHARGING. A rise would implicate the discharge branch;
+check MOSFET pinout/orientation, wiring and leakage/shorts. Continued low voltage
+would require checking resistor continuity/value (power off, one lead isolated
+if necessary), node wiring and the GPIO input. Do not bypass the resistor or
+assume a failed part before this isolation. Firmware and settings are unchanged.
