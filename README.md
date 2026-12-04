@@ -5,7 +5,7 @@ existing UF2 bootloader. It blinks the onboard LED, prints status over USB, and
 joins an OpenThread network as an always-awake child. A Raspberry Pi application
 discovers the sensor and opens a session to receive a filtered average charge time
 and corresponding moisture percentage every
-five minutes. The Pi needs OTBR and separate RCP radio firmware. BLE is not enabled.
+two minutes. The Pi needs OTBR and separate RCP radio firmware. BLE is not enabled.
 
 ## How the tools fit together
 
@@ -226,7 +226,7 @@ sequenceDiagram
     Note over S,C: Unicast IPv6 UDP via wpan0 and the Thread radio
     C->>S: OPEN version 2 (request ID)
     S-->>C: OPEN_ACK version 2 (session ID and sensor's interval)
-    loop First batch after OPEN, then every five minutes
+    loop First batch after OPEN, then every two minutes
         S->>C: DATA version 2 (sequence, status, average time, percentage)
         C-->>S: DATA_ACK (session ID and sequence)
     end
@@ -239,16 +239,16 @@ Fields must be in the exact order shown, with one space between fields.
 Session, request and sequence fields are unsigned 32-bit integers. `status`,
 `average_us` and `moisture_pct` are signed integers. The sensor owns the reporting
 interval through `SAMPLE_INTERVAL_MS` in `firmware/src/thread_comm.c`, currently
-300000 ms (five minutes). OPEN carries no interval; OPEN_ACK announces the
-sensor's interval. To report every two minutes, set the sensor constant to
-`120000U` and rebuild/flash. A compatible collector learns the interval for each
+120000 ms (two minutes). OPEN carries no interval; OPEN_ACK announces the
+sensor's interval. To select a different interval, change this sensor constant
+and rebuild/flash. A compatible collector learns the interval for each
 sensor without a matching hardcoded setting. DATA also uses version 2.
 
 The Pi binds one UDP socket and retains that same source address/port:
 
 ```text
 Pi -> sensor: OPEN version=2 request=42
-sensor -> Pi: OPEN_ACK version=2 request=42 session=123 interval_ms=300000 node=0123456789abcdef
+sensor -> Pi: OPEN_ACK version=2 request=42 session=123 interval_ms=120000 node=0123456789abcdef
 sensor -> Pi: DATA version=2 node=0123456789abcdef session=123 seq=1 status=0 average_us=640 moisture_pct=42
 Pi -> sensor: DATA_ACK session=123 seq=1
 ```
@@ -314,7 +314,7 @@ stay at 640. An average of 640 us gives 42%. The minimum margin applies whenever
 Each batch is filtered independently, without smoothing across previous batches
 or adding a deliberate delay. Sustained changes can appear in the next report;
 brief real changes can be rejected along with interference. Network reports
-remain five minutes apart; only `sensor_debug` uses a two-second interval.
+are now two minutes apart; only `sensor_debug` uses a two-second interval.
 
 Receiver requirements:
 
@@ -336,9 +336,9 @@ Authenticated application transport and production commissioning are future work
 
 A dedicated Zephyr thread waits for measurement requests. The first batch is
 requested immediately after a valid OPEN. Subsequent batches are scheduled at
-five-minute uptime deadlines, with about one-second polling granularity. Each
+two-minute uptime deadlines, with about one-second polling granularity. Each
 batch contains ten consecutive measurements, using a 100 ms
-discharge and 10 microsecond release delay for each sample. No extra five-minute
+discharge and 10 microsecond release delay for each sample. No extra two-minute
 wait is inserted between the ten samples. Filtering and conversion run in the
 sensor worker before results are queued for communication.
 
@@ -375,5 +375,5 @@ protocol verification.
 
 No build or radio/Pi integration test has been performed for this change. Build
 using the existing user-run workflow, then verify attachment, discovery,
-OPEN/OPEN_ACK, the first batch, acknowledgements, five-minute timing, retries and
+OPEN/OPEN_ACK, the first batch, acknowledgements, two-minute timing, retries and
 recovery after restarting either side.

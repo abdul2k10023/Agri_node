@@ -18,7 +18,7 @@
 #define COMM_PORT 4242
 #define PAYLOAD_SIZE 256
 /* Sensor-owned interval, announced to the collector in OPEN_ACK. */
-#define SAMPLE_INTERVAL_MS 300000U
+#define SAMPLE_INTERVAL_MS 120000U
 #define SESSION_TIMEOUT_MS 900000
 #define RETRY_MS 5000
 #define MAX_ATTEMPTS 3

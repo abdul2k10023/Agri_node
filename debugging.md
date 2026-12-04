@@ -1246,3 +1246,21 @@ leads with lead placement unchanged, and record at least two to three minutes
 to cover several of the observed soil cycles. Compare to the stationary probe
 without moving the remaining setup. No source, timing, filtering or calibration
 changes were made for this observation.
+
+## 37. Two-minute network reporting and fresh log (2026-12-04)
+
+The user reconnected the probe, requested more readings on `nrf_moisture_node`,
+and requested clearing the Pi sensor log. `SAMPLE_INTERVAL_MS` in
+`firmware/src/thread_comm.c` changes from 300000 to 120000 ms. The first batch
+still follows OPEN; later batches use two-minute start-to-start deadlines.
+The existing version 2 Pi collector learns this from OPEN_ACK, so its parser
+and code need no interval edit. Its missing-DATA timeout becomes four minutes
+after it learns the new two-minute interval. Discharge stays 100 ms; measurement,
+filtering, calibration, handshake format and retries are unchanged.
+
+Only the current `/home/abdul/sensor_collector.log` is to be truncated on the
+Pi; rotated files and journal history are not deleted. The service can append
+new messages afterward. A fresh session after flashing is needed for the
+collector to learn the changed interval immediately; restarting the collector
+after the flash achieves that without waiting for the old session timeout.
+No build or flash is performed by the agent.
