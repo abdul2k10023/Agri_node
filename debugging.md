@@ -785,3 +785,43 @@ banner settings. No build, flash or post-change serial test was run. After the
 user builds/flashes, collect the three `Timer diag` lines and `GPIO diag` stages
 before choosing a timer, GPIO or analog-circuit fix. Network firmware is not
 modified by this diagnostic build.
+
+## 21. Direct timer/GPIO diagnostic results (2026-12-04)
+
+A 15-second COM13 capture of the user-flashed diagnostic build confirmed the
+actual banner timeout of 100000 us and repeated all-timeout batches 18..23
+(uptime approximately 35881..45875 ms). No settings were changed during capture.
+
+The saved timer self-test reported:
+
+| Round | TIMER2 ticks for requested 1 ms | RTC elapsed us | Prescaler | Mode | Bitmode |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 1185 | 1159 | 4 | 0 | 3 |
+| 2 | 1002 | 1007 | 4 | 0 | 3 |
+| 3 | 1003 | 1007 | 4 | 0 | 3 |
+
+All start/read/stop return codes were zero. The first wait was longer on both
+clocks; the data does not show a factor-of-16 frequency error or failure after
+stop/start. Results support the intended 1 MHz counter progression at this
+timescale. This does not establish exact edge-detection accuracy.
+
+Repeated first-sample GPIO snapshots had all output-command return codes zero:
+
+| Stage | CHARGE output latch | DISCHARGE output latch | SENSE input |
+| --- | --- | --- | --- |
+| discharge | 0 | 1 | 0 |
+| released | 0 | 0 | 0 |
+| timeout | 1 | 0 | 0 |
+
+Thus output commands/latches follow the intended sequence, but SENSE is still
+LOW at the reported 100 ms timeout. This is not a filtering failure. The
+diagnostics cannot establish voltages at external pins, resistor continuity,
+MOSFET release or capacitor connections. A correct output latch is not a
+voltage measurement. Check the actual CHARGE pin, DISCHARGE gate and SENSE ramp
+with a scope/logic analyzer and common ground. A multimeter can average these
+pulses and should not be interpreted as their HIGH-state voltage. A separately
+approved slower GPIO test could hold states long enough for a multimeter if no
+scope is available. Do not select another timer/timeout change without evidence.
+
+Artifact: `build/diagnostics/com13_timer_gpio_20261204.log` (ignored). Serial
+access was closed after capture. No firmware changes, build or flash occurred.
