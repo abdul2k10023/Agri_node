@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Latest sensor data</title>
+<style>
+body{font:16px system-ui;max-width:1100px;margin:32px auto;padding:0 20px;color:#213547;background:#fafafa}
+button,select{font:inherit;padding:8px;margin-right:12px}canvas{width:100%;height:380px;background:white}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{text-align:left;padding:7px;border-bottom:1px solid #ddd}
+#status{white-space:pre-wrap}#hover{min-height:24px}
+</style>
+<h1>Latest sensor data</h1>
+<p>Fetches the current Pi log when opened and when Refresh is clicked. Times are the Pi's logged local times.</p>
+<button id="refresh">Refresh from Pi</button>
+<select id="metric"><option value="average_us">Average charge time (µs)</option><option value="moisture_pct">Moisture (%)</option></select>
+<select id="node" aria-label="Sensor node"></select>
+<p id="status">Starting…</p>
+<canvas id="plot" aria-label="Sensor readings over time"></canvas>
+<p id="hover">Move over the chart for values. Lines break at session changes or missing readings.</p>
+<h2>Latest 20 readings</h2>
+<table><thead><tr><th>Time</th><th>Session / sequence</th><th>Status</th><th>Average µs</th><th>Moisture %</th></tr></thead><tbody id="readings"></tbody></table>
+<script>
+const $=id=>document.getElementById(id);
+let rows=[],points=[];
+function draw(){
+ const canvas=$('plot'),width=canvas.clientWidth,height=380,dpr=devicePixelRatio||1;
+ canvas.width=width*dpr;canvas.height=height*dpr;
+ const ctx=canvas.getContext('2d');ctx.scale(dpr,dpr);
+ const metric=$('metric').value, data=rows.filter(r=>r.node===$('node').value);
+ const values=data.map(r=>r[metric]).filter(v=>v!==null);
+ points=[];if(!values.length)return;
+ // Parse as a timezone-free numeric axis: labels retain the Pi's local time.
+ const time=r=>Date.parse(r.time.replace(' ','T').replace(',','.')+'Z');
+ const first=time(data[0]),last=time(data[data.length-1]);
+ const top=metric==='moisture_pct'?100:Math.max(1,...values)*1.1;
+ const x=r=>60+(time(r)-first)/Math.max(1,last-first)*(width-85);
+ const y=v=>height-45-v/top*(height-70);
+ ctx.font='12px system-ui';ctx.fillStyle='#213547';ctx.strokeStyle='#ddd';
+ for(let i=0;i<=4;i++){const value=top*i/4,py=y(value);ctx.beginPath();ctx.moveTo(60,py);ctx.lineTo(width-25,py);ctx.stroke();ctx.fillText(value.toFixed(0),5,py+4);}
+ ctx.fillText(data[0].time,60,height-12);ctx.textAlign='right';ctx.fillText(data[data.length-1].time,width-25,height-12);
+ ctx.strokeStyle='#1769aa';ctx.fillStyle='#1769aa';let previous=null;
+ for(const r of data){if(r[metric]===null||r.status!==0){previous=null;continue;}
+  const px=x(r),py=y(r[metric]);
+  if(previous&&previous.session===r.session&&r.seq===previous.seq+1){ctx.beginPath();ctx.moveTo(x(previous),y(previous[metric]));ctx.lineTo(px,py);ctx.stroke();}
+  ctx.beginPath();ctx.arc(px,py,2.5,0,Math.PI*2);ctx.fill();points.push({x:px,row:r});previous=r;
+ }
+ $('readings').replaceChildren(...data.slice(-20).reverse().map(r=>{const tr=document.createElement('tr');for(const v of [r.time,`${r.session} / ${r.seq}`,r.status,r.average_us??'NA',r.moisture_pct??'NA']){const td=document.createElement('td');td.textContent=v;tr.append(td);}return tr;}));
+}
+async function refresh(){
+ if(location.protocol==='file:'){ $('status').textContent='Double-click start-sensor-data.cmd beside this file first. The browser cannot start SSH directly.';return; }
+ $('refresh').disabled=true;$('status').textContent='Fetching Pi log…';
+ try{const response=await fetch('/data');const data=await response.json();if(!response.ok)throw Error(data.error||'Download failed');rows=data.rows;
+ const selected=$('node').value;$('node').replaceChildren(...[...new Set(rows.map(r=>r.node))].map(n=>new Option(n,n)));if([...$('node').options].some(o=>o.value===selected))$('node').value=selected;
+ draw();$('status').textContent=`${rows.length} readings fetched at ${new Date().toLocaleString()}. Saved under artifacts/sensor-log-latest/.`;
+ }catch(error){$('status').textContent='Fetch failed; previous plot retained. '+error.message;}finally{$('refresh').disabled=false;}
+}
+ $('plot').addEventListener('mousemove',event=>{if(!points.length)return;const x=event.offsetX,p=points.reduce((a,b)=>Math.abs(a.x-x)<Math.abs(b.x-x)?a:b).row;$('hover').textContent=`${p.time} | ${p.average_us} µs | ${p.moisture_pct}% | session ${p.session}, seq ${p.seq}`;});
+ $('refresh').onclick=refresh;$('metric').onchange=draw;$('node').onchange=draw;window.addEventListener('resize',draw);refresh();
+</script>
+</html>
