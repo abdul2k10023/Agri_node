@@ -1303,3 +1303,345 @@ endpoints before moisture percentages can be compared quantitatively.
 
 References: [Nordic COMP](https://docs.nordicsemi.com/r/bundle/ps_nrf52840/page/comp.html)
 and [nRF52840 pin assignments](https://docs.nordicsemi.com/r/bundle/ps_nrf52840/page/pin.html).
+
+
+## 39. Comparator capture experiment on sensor_debug (2026-12-06)
+
+Implemented only on `sensor_debug`, with approval. Move SENSE from P0.22 to
+P0.02/AIN0; CHARGE remains P0.20 and DISCHARGE remains P0.24. COMP uses a
+VDD/2 reference (THUP=THDOWN=31), high-speed mode and no current source.
+Its digital input buffer is disconnected. TIMER2 runs at 1 MHz, 32 bits.
+A timer compare at 10 us triggers GPIOTE SET through allocated PPI to start
+charging; COMP UP captures CC1 and stops TIMER2 through a second allocated PPI
+connection/fork. Subtract the 10 us pre-charge interval. This avoids software
+polling for either charging-edge timing or threshold capture. The CPU polls
+only completion/timeout. Comparator READY and pre-charge LOW checks are bounded;
+failed measurements clean up PPI, timer, charging output and comparator.
+
+New backend: firmware/src/moisture_capture.c/h. moisture.c calls it while
+retaining ten samples, IQR/average and percentage calculations. prj.conf enables
+GPPI; app.overlay prevents Zephyr drivers from claiming TIMER2/COMP/LPCOMP.
+GPIOTE uses a channel allocated from the GPIO driver's shared instance, and
+PPI connections are allocated rather than hard-coded. Slow GPIO test and startup
+messages now identify P0.02. Retain 100 ms discharge, 10 us release, 10000 us
+timeout and two-second batches. The old 30/1450 us percentage endpoints and
+40 us filter margin remain provisional and need reevaluation; comparator
+reference and timing differ from GPIO/RTC measurements. Analog noise can still
+cross the comparator threshold. No build, flash or hardware validation run.
+The lower-resistance test remains pending user results. The network branch's
+uncommitted one-minute interval edit is preserved in a named git stash.
+
+## 40. Charging resistor changed to 300 kohm (2026-12-06)
+
+The user reports replacing the 1 Mohm charging resistor with 300 kohm.
+Results are pending. With the same capacitance and threshold, ideal RC
+charging time scales to 0.3 times the previous value. The comparator change
+also changes the threshold, so this ratio must not be used directly to compare
+the old GPIO readings with the new comparator readings. Assess raw average_us
+and spread first; the retained 30/1450 us percentage endpoints and 40 us IQR
+minimum margin have not been retuned. Both resistor and measurement method
+have changed, so any improvement cannot yet be attributed to either alone.
+No firmware settings changed for this hardware update.
+
+
+## 41. Remove slow GPIO test (2026-12-06)
+
+Removed the optional multimeter test source/header, Kconfig option, prj.conf
+setting, conditional CMake source and main entry point on sensor_debug. Removed
+its README instructions; historical debugging notes remain intact. Normal
+COMP/PPI/TIMER sampling and the 100 ms discharge are unchanged. No build run.
+
+## 42. Guard optional comparator current-source API (2026-12-06)
+
+The user build reported an implicit declaration of nrf_comp_isource_set.
+The nrfx HAL exposes this API only when NRF_COMP_HAS_ISOURCE is true.
+Guard the OFF configuration with that same feature macro so builds without
+this optional register skip the absent API. Threshold and timing are unchanged.
+No build run by agent.
+
+
+## 43. Continuous raw stream, 30 ms discharge (2026-12-06)
+
+At user request, shorten each discharge from 100 to 30 ms. The debug main loop
+now calls moisture_capture_us directly and prints each elapsed_us immediately,
+without ten-sample batching or the two-second deadline. Charging time excludes
+discharge and printing. Expected throughput is roughly 30 samples/second,
+depending on charging, scheduler and USB output. No filter or percentage is
+applied to this stream; existing calculation helpers remain unchanged. Output
+is gated by USB DTR; LED toggles every 16 readings. The capture backend now
+initializes the charge/discharge outputs itself. SENSE remains P0.02/AIN0,
+COMP VDD/2, TIMER2 1 MHz and timeout 10000 us. A below-threshold check does not
+prove full discharge: compare against the earlier 100 ms hold for residual
+charge effects. No build or flash run by agent.
+
+## 44. Serial logging for later analysis (2026-12-06)
+
+Added scripts/log_serial.py for Windows/Linux. It asserts USB DTR, displays and
+saves the full serial output with host receipt timestamps, and parses raw
+readings into CSV (received_at, uptime_ms, sample, elapsed_us). Failed -1 values
+are retained. Partial lines are buffered, files flushed per reading and closed
+on Ctrl+C/disconnection. Each run creates new files under ignored logs/serial/.
+Close other serial monitors first. No firmware changes or live capture run.
+
+## 45. Compare 60 ms discharge (2026-12-06)
+
+At user request, increase the discharge hold from 30 to 60 ms to compare raw
+reading stability. Update the startup banner and README. Continuous raw output,
+COMP VDD/2, TIMER2 1 MHz, timeout and pins are unchanged. Expected throughput
+is roughly 16 readings/second. Results pending; no build or flash run by agent.
+
+## 46. Repeated above-threshold result after discharge in soil (2026-12-06)
+
+User reports repeated `Sensor above VDD/2 after discharge` around uptime
+119 seconds, samples 1960 onward, approximately 60 ms apart. This happens
+before charging/timer capture: charge is commanded LOW, discharge HIGH for
+60 ms, COMP START/READY/SAMPLE then RESULT indicates above threshold.
+It is not a charging timeout or filter rejection. Actual sensing voltage has
+not been measured, so do not attribute it to residual charge or a failed MOSFET
+without checking hardware and comparator input/configuration.
+
+While failures repeat, measure relative to common GND: P0.20 should be near
+0 V, P0.24 near VDD for almost the entire retry cycle, and P0.02/AIN0 plus
+the physical capacitor node should be near 0 V. Verify the sense wire really
+moved from P0.22 to P0.02. If the physical node is LOW but COMP reports HIGH,
+investigate the sense connection/comparator sampling rather than extending
+discharge. If the node is HIGH with the MOSFET gate HIGH, inspect the discharge
+path and MOSFET source ground. Brief state transitions may be hidden by a
+multimeter. No firmware settings changed for this observation.
+
+## 47. Comparator threshold versus probe capacitance (2026-12-06)
+
+Measuring to VDD/2 does not use only half the probe capacitance: capacitance
+affects the entire charging curve. For an ideal RC starting at zero,
+t = -R*C*ln(1 - Vthreshold/VDD), so elapsed time is proportional to C at any
+fixed threshold. VDD/2 gives 0.693*RC; VDD/8 gives 0.134*RC; 3VDD/4 gives
+1.386*RC. Raising the threshold lengthens measurement and increases time
+separation between capacitance values, but can increase sensitivity to leakage
+or failure to reach the threshold. It also makes the discharge check more
+permissive and could hide residual charge. Lowering it makes that check
+stricter. Neither change fixes the unexplained above-threshold result after
+discharge. Keep VDD/2 pending voltage checks; firmware unchanged.
+
+## 48. Timed soil/dry/water raw test, 10 ms discharge (2026-12-06)
+
+At user request, discharge is now 10 ms. Repeating sequence: SOIL, DRY, WATER,
+with a ten-second changeover before each sixty-second recording phase,
+including an initial ten-second preparation for SOIL. No samples during
+changeovers; countdown prompts identify the next medium. Each raw line includes
+medium=SOIL/DRY/WATER; scripts/log_serial.py adds a medium CSV column and still
+accepts older unlabelled raw lines. Labels reflect the prompted medium, not
+automatic detection. COMP threshold, timer, pins and timeout stay unchanged.
+Shorter discharge may reveal residual-charge effects; results pending.
+Record windows are checked between measurements and can overrun by one sample.
+No build or flash performed by agent.
+
+## 49. Linux UF2 drive automount without desktop login (2026-12-06)
+
+The user currently has to mount the UF2 bootloader drive manually. To mount
+it on detection without relying on a graphical desktop session, create a
+udev rule invoking systemd-mount. First verify the Linux user's numeric UID
+and GID with `id` and verify the bootloader label with `lsblk -f` while the
+board is in UF2 mode. The example assumes label NICENANO and UID/GID 1000;
+replace these if the actual values differ.
+
+```bash
+id
+lsblk -f
+sudo mkdir -p /mnt/uf2
+sudo nano /etc/udev/rules.d/99-nicenano.rules
+```
+
+Paste this as one line:
+
+```udev
+ACTION=="add", SUBSYSTEM=="block", ENV{ID_FS_LABEL}=="NICENANO", RUN{program}+="/usr/bin/systemd-mount --no-block --automount=no --bind-device --collect --options=sync,uid=1000,gid=1000 $devnode /mnt/uf2"
+```
+
+Reload the rules, then reconnect the board in UF2 bootloader mode:
+
+```bash
+sudo udevadm control --reload-rules
+findmnt /mnt/uf2
+ls /mnt/uf2
+```
+
+The rule mounts only when the bootloader drive appears; the mount disappears
+when flashing reboots/disconnects the board. Use /mnt/uf2 as the UF2 destination
+in the Linux flash command instead of the desktop mount location. This single
+mount path assumes one matching UF2 board at a time. Avoid a simultaneous
+desktop automounter mounting the same drive elsewhere. To undo, remove the
+rule file and reload udev rules. Documentation only: no system rule installed
+and no build or flash performed by the agent.
+
+Installation follow-up: Linux PC verified UID/GID 1000 and a connected,
+unmounted NICENANO vfat device. Noninteractive sudo requires a password, so
+agent installation could not proceed. Added the exact rule and installer to
+scripts/linux/. Run `bash scripts/linux/install-uf2-automount.sh` from the Linux
+checkout and enter the sudo password locally. It installs the rule, reloads
+udev and triggers only attached NICENANO block devices. Installation remains
+unverified until that command completes.
+
+The user subsequently ran the installer successfully: findmnt confirmed
+/mnt/uf2 mounted from /dev/sdb as vfat with sync, uid=1000 and gid=1000.
+This remains an optional machine preference, not a standard install step.
+The flash command must explicitly use `--mount /mnt/uf2`, not the previous
+desktop /media/abdul/NICENANO path. A short optional guide is now in
+scripts/linux/README.md, linked from the main README.
+
+## 50. UF2 copy I/O error followed by application USB (2026-12-06)
+
+User reported cp I/O error writing /mnt/uf2/zephyr.uf2. Read-only Linux checks
+show a 96768-byte built UF2 and kernel messages at 15:21:35 for the bootloader
+USB disconnect, offline writes and FAT errors. At 15:21:36 the board returned
+as Zephyr's Moist Node sensor debug USB device, ttyACM0. The bootloader mount
+was gone. This is consistent with UF2 accepting the image and rebooting while
+Linux still completed writes; it does not prove the exact intended image is
+running. Verify its serial banner/behavior. Do not ignore arbitrary copy errors
+or declare success from drive disappearance alone. No flash retry, firmware
+change or build performed by agent.
+
+## 51. User-reported six-phase results and interpretation (2026-12-06)
+
+Setup: 300 kohm charge resistor, COMP at VDD/2, PPI capture and 1 MHz TIMER2;
+current test uses 10 ms discharge. User reports 32573 samples across six
+SOIL/DRY/WATER phases. The capture was not found in either checkout's default
+log location or common Linux workspace/download locations; its path has been
+requested. The statistics below are user-reported, not independently recomputed.
+
+- Soil variation reportedly fell from 11.7% to 1.5..1.9%. This corresponds
+  arithmetically to an 83.8..87.2% relative reduction, provided the same metric
+  (for example standard deviation / mean) and comparable windows were used.
+  Resistor, threshold, timing and discharge changed together, so this does not
+  isolate which change caused the improvement.
+- Dry readings reportedly stayed at 8 us; water means differed by about 1.6%
+  between tests. Repeated 8 us readings demonstrate repeatability at available
+  resolution, not sub-microsecond accuracy. Compare equivalent settled windows
+  to distinguish water repeatability from immersion drift.
+- Reported air-to-water range is approximately 8..187 us, a 179 us span and
+  23.4:1 timing ratio. This supports media differentiation under these test
+  conditions, not calibrated soil moisture accuracy or linearity.
+- A gradual 3..4% rise during water immersion is reported. Dielectric
+  relaxation, temperature, coating absorption, wetting/position changes and
+  electronics settling are hypotheses; this capture alone cannot identify
+  the mechanism. Compare within-phase trends with repeated settled windows.
+- Frequency analysis reportedly suggests 50 Hz interference, especially in
+  water. This remains unconfirmed. If six phases each cover 60 s, the reported
+  count implies about 90.5 samples/s on average (Nyquist about 45.2 Hz).
+  A 50 Hz source would alias under uniform sampling at that rate. Use actual
+  firmware timestamps within each phase, exclude ten-second changeovers and
+  account for nonuniform spacing; do not identify mains from an FFT peak alone.
+- TIMER2 quantization is 1 us: one tick is 12.5% of an 8 us reading but only
+  about 0.53% of 187 us. This limits low-capacitance detail; timer resolution
+  is not total accuracy, which also includes comparator/reference and circuit
+  effects. Inspect phase counts, failures, mean, standard deviation, CV and
+  early-versus-late means once the raw capture is available.
+
+Separately, the user confirms the UF2 copy with an I/O error actually flashed
+the latest application successfully. No firmware changes made for this entry.
+
+## 52. Verified six-phase CSV analysis (2026-12-06)
+
+Source supplied afterward: E:/Startup/iot_moisture_nodes/SW/logs/
+sensor-20261206-155705-021624.csv. Read-only analysis confirms 32573 samples,
+six contiguous labelled phases and zero negative/failed readings. Phase counts
+are 5699, 5729, 5618, 5716, 5732 and 4079. First five phases span about 60 s;
+the last water phase is truncated at 43.48 s. Labels are operator prompts,
+so medium changes that occur late still contaminate the beginning of a phase.
+This verifies and qualifies the user-reported summary in section 51.
+
+For a consistent comparison, use 20..40 s after each phase's first sample;
+CV = population standard deviation / mean * 100, with no outlier filtering:
+
+| Phase | Medium | Mean us | CV % | Range us |
+| --- | --- | --- | --- | --- |
+| 1 | SOIL | 62.323 | 1.183 | 60..64 |
+| 2 | DRY | 8.092 | 3.573 | 8..9 |
+| 3 | WATER | 183.619 | 1.590 | 176..191 |
+| 4 | SOIL | 19.176 | 1.988 | 19..20 |
+| 5 | DRY | 8.008 | 1.102 | 8..9 |
+| 6 | WATER | 188.426 | 1.548 | 181..196 |
+
+Soil is stable within settled windows but its mean differs by about 69% between
+placements; stability is not repeatability. Across 20 s to phase end, soil CVs
+are 1.31% and 1.79%. The claimed 84..87% reduction is mathematically correct
+against an 11.7% baseline, but that baseline could not be reproduced from these
+files with a defined comparable soil window. The unlabelled 30 ms file mixes
+media/transitions: its first 20 s has mean 59.10 us and CV about 3.07%.
+The 60 ms file is steady around 22 us (CV 1.04%) but has no medium labels.
+Do not attribute an improvement to a single setting from these mixed tests.
+
+Dry readings are mostly 8 us with occasional 9 us, not strictly constant.
+Water final-five-second means are 187.58 and 190.44 us, a 1.53% difference,
+supporting the reported approximately 1.6% endpoint repeatability. Settled
+timings thus separate air (~8 us), soil (placement-dependent ~19 or ~62 us)
+and water (~188..190 us); this is not calibrated moisture accuracy.
+
+Water rises over time. Relative to its 20..25 s mean, the final-five-second
+mean rises 2.86% in phase 3 and 1.95% in phase 6. A universal 3..4% drift is
+not established without specifying windows; early samples include transitions.
+The physical cause remains unknown.
+
+Within-phase firmware timestamp spacing is 10..11 ms (~93.6..95.5 samples/s).
+A detrended sine/cosine least-squares frequency scan from 1 to 60 Hz in 0.1 Hz
+steps, using actual nonuniform uptime timestamps in the 20..40 s water windows,
+peaks at 50.0 Hz in both tests. Fitted amplitudes are 2.31 and 3.09 us, explaining
+about 35% and 67% of detrended variance. This supports a 50 Hz-associated
+disturbance, but does not prove a mains coupling path. A uniform-sampling FFT
+would risk aliasing; millisecond timestamps, nonuniform sampling and possible
+timing-correlated artifacts remain limitations. Confirm with isolated power
+or an independently measured electrical waveform before assigning cause.
+The 1 us timer quantization is especially significant at 8 us. No firmware,
+calibration or filtering changes made; no build or flash performed.
+
+## 53. Future experiment: 16 MHz TIMER2 capture (2026-12-06)
+
+Consider increasing TIMER2 from 1 MHz to 16 MHz (prescaler 4 -> 0) to inspect
+short dry-probe measurements with 62.5 ns ticks instead of 1 us ticks. An 8 us
+interval would span 128 ticks instead of eight. This improves timing resolution,
+not comparator accuracy, analog stability or immunity to the 50 Hz component.
+
+When implementing, scale the charging-start compare and timer-based timeout
+to ticks (16 ticks/us), subtract the start offset in ticks, and preserve raw
+ticks or fractional microseconds in results/CSV. Returning only integer us
+would discard the additional detail. Review conversion, overflow limits and
+capture behavior; keep the existing PPI/GPIOTE synchronization, comparator
+threshold and discharge unchanged for a controlled comparison. Hardware and
+comparator delays still limit total measurement accuracy. Proposal only:
+current firmware remains at 1 MHz; no build or flash performed.
+
+
+## 54. Network comparator batches and fresh Pi capture (2026-12-06)
+
+Ported the tested capture backend to nrf_moisture_node: P0.02/AIN0 SENSE,
+P0.20 CHARGE, P0.24 DISCHARGE; COMP VDD/2, TIMER2 1 MHz, PPI/GPIOTE and 10 ms
+discharge with 10000 us timeout. The radio driver defaults to TIMER0/1;
+TIMER2 is application-owned. GPPI and shared GPIOTE channel allocation avoid
+hard-coded channel ownership. No medium sequencing or labels on this branch.
+The sensor worker collects ten raw times and queues them unchanged. DATA v2
+now carries status plus us=v1,...,v10 instead of average_us/moisture_pct.
+Failed samples remain -1; no IQR/average/percentage is applied in this path.
+Report interval is 30000 ms, announced to the Pi in OPEN_ACK; first batch
+follows OPEN and subsequent deadlines remain sensor-owned/start-to-start.
+The saved one-minute edit was restored before replacing it with this requested
+30-second interval. Debug branch is unchanged by this network port.
+
+Updated the separate pi_sensor_collector repository to validate/log ten raw
+values and acknowledge partial/all-failed batches; averaged packets are no
+longer accepted. Twenty collector protocol tests passed, including duplicates,
+malformed batches and 150-second missing-DATA recovery. No firmware build or
+flash run. Pi deployment and fresh-log verification follow after code sync.
+At one batch/30 s, each node sends 2880 batches/day. Collector RAM stores bounded
+session metadata, not measurement history; log rotation remains 5 MiB plus
+three backups (~20 MiB). Archives are additional disk use. No expected RAM
+issue from this reporting rate; successful hardware/network operation still
+requires the user's matching firmware build and flash.
+
+
+Deployment verified: collector main commit 3b1e40c was pushed and pulled on the
+Pi; all 20 tests passed there too. sensor-collector.service is active. The old
+current log is preserved as /home/abdul/sensor_collector-before-raw-20261206-162431.log
+(602228 bytes). /home/abdul/sensor_collector.log was reset and contains the new
+collector startup line. The home-directory convenience script was backed up
+and updated too. No new sensor DATA can be verified until matching firmware is
+flashed. Pi available memory was about 243 MiB at inspection; reporting rate
+is not expected to create unbounded memory growth.

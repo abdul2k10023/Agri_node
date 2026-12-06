@@ -17,8 +17,9 @@
 
 #define COMM_PORT 4242
 #define PAYLOAD_SIZE 256
+BUILD_ASSERT(MOISTURE_SAMPLE_COUNT == 10, "Raw DATA format requires ten samples");
 /* Sensor-owned interval, announced to the collector in OPEN_ACK. */
-#define SAMPLE_INTERVAL_MS 120000U
+#define SAMPLE_INTERVAL_MS 30000U
 #define SESSION_TIMEOUT_MS 900000
 #define RETRY_MS 5000
 #define MAX_ATTEMPTS 3
@@ -30,8 +31,7 @@ struct received_message {
 
 struct sample_result {
     uint32_t session;
-    int64_t average_us;
-    int moisture_pct;
+    struct moisture_samples samples;
     int error;
 };
 
@@ -78,24 +78,8 @@ static void sensor_worker(void *a, void *b, void *c)
     ARG_UNUSED(b);
     ARG_UNUSED(c);
     for (;;) {
-        struct moisture_samples samples;
-        struct moisture_summary summary;
-
         k_msgq_get(&sample_requests, &result.session, K_FOREVER);
-        result.error = ping_moisture_sensor(&samples);
-        int filter_error = moisture_filter_average(&samples, &summary);
-        result.average_us = summary.average_us;
-        result.moisture_pct = -1;
-        if (filter_error < 0) {
-            result.error = filter_error;
-        } else {
-            int percent = moisture_percent(summary.average_us);
-            if (percent < 0) {
-                result.error = percent;
-            } else {
-                result.moisture_pct = percent;
-            }
-        }
+        result.error = ping_moisture_sensor(&result.samples);
         k_msgq_put(&sample_results, &result, K_FOREVER);
     }
 }
@@ -297,9 +281,14 @@ void thread_comm_poll(bool terminal_open)
         }
         int length = snprintk(pending_payload, sizeof(pending_payload),
             "DATA version=2 node=%s session=%" PRIu32 " seq=%" PRIu32
-            " status=%d average_us=%" PRId64 " moisture_pct=%d",
+            " status=%d us=%" PRId64 ",%" PRId64 ",%" PRId64 ",%" PRId64 ",%" PRId64
+            ",%" PRId64 ",%" PRId64 ",%" PRId64 ",%" PRId64 ",%" PRId64,
             node_id, session_id, ++sequence, result.error,
-            result.average_us, result.moisture_pct);
+            result.samples.elapsed_us[0], result.samples.elapsed_us[1],
+            result.samples.elapsed_us[2], result.samples.elapsed_us[3],
+            result.samples.elapsed_us[4], result.samples.elapsed_us[5],
+            result.samples.elapsed_us[6], result.samples.elapsed_us[7],
+            result.samples.elapsed_us[8], result.samples.elapsed_us[9]);
         if (length < 0 || (size_t)length >= sizeof(pending_payload)) {
             pending = false;
             continue;

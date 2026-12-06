@@ -1,0 +1,9 @@
+/* Application directly owns TIMER2 and COMP for this debug experiment. */
+&timer2 {
+    status = "disabled";
+};
+
+&comp {
+    status = "disabled";
+};
+

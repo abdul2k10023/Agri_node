@@ -24,3 +24,17 @@ Replace the example port with the device shown by the first monitor command.
 The UF2 image is at `build/linux/moisture/zephyr/zephyr.uf2`. Use
 `build-clean.sh` for a pristine build or `clean.sh` to remove that build
 directory.
+
+
+Current network measurement: SENSE P0.02/AIN0, COMP VDD/2, TIMER2 at 1 MHz,
+10 ms discharge. Sends ten raw charge times every 30 seconds; medium labels
+and changeovers exist only on sensor_debug. Build/flash the matching firmware
+before expecting DATA in the updated Pi collector.
+
+On a PC already configured with the optional NICENANO automount rule, use:
+
+```bash
+bash scripts/linux/flash.sh --mount /mnt/uf2
+```
+
+This path is a machine preference, not a required setup step.

@@ -46,6 +46,7 @@ int main(void)
                 printk("\nMoist Node: Zephyr %s\n", KERNEL_VERSION_STRING);
                 printk("Board: %s | UF2 application | USB console ready\n",
                        CONFIG_BOARD_TARGET);
+                printk("SENSE=P0.02/AIN0; COMP VDD/2; 1 MHz; discharge 10 ms; 10 raw samples/30 s\n");
                 printk("Thread child: _moisture._udp port 4242; waiting for OPEN\n");
                 if (thread_error != 0) {
                     printk("Thread communication initialization failed: %d\n", thread_error);

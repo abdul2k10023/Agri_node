@@ -3,9 +3,8 @@
 Zephyr starter firmware for a Pro Micro / SuperMini nRF52840 clone with an
 existing UF2 bootloader. It blinks the onboard LED, prints status over USB, and
 joins an OpenThread network as an always-awake child. A Raspberry Pi application
-discovers the sensor and opens a session to receive a filtered average charge time
-and corresponding moisture percentage every
-two minutes. The Pi needs OTBR and separate RCP radio firmware. BLE is not enabled.
+discovers the sensor and opens a session to receive ten raw charging times
+every 30 seconds. No medium labels, averaging or percentage is sent. The Pi needs OTBR and separate RCP radio firmware. BLE is not enabled.
 
 ## How the tools fit together
 
@@ -226,7 +225,7 @@ sequenceDiagram
     Note over S,C: Unicast IPv6 UDP via wpan0 and the Thread radio
     C->>S: OPEN version 2 (request ID)
     S-->>C: OPEN_ACK version 2 (session ID and sensor's interval)
-    loop First batch after OPEN, then every two minutes
+    loop First batch after OPEN, then every 30 seconds
         S->>C: DATA version 2 (sequence, status, average time, percentage)
         C-->>S: DATA_ACK (session ID and sequence)
     end
@@ -237,9 +236,9 @@ sequenceDiagram
 All packets are ASCII UDP datagrams without a terminating NUL or newline.
 Fields must be in the exact order shown, with one space between fields.
 Session, request and sequence fields are unsigned 32-bit integers. `status`,
-`average_us` and `moisture_pct` are signed integers. The sensor owns the reporting
+the ten comma-separated `us` values are signed integers (-1 marks failure). The sensor owns the reporting
 interval through `SAMPLE_INTERVAL_MS` in `firmware/src/thread_comm.c`, currently
-120000 ms (two minutes). OPEN carries no interval; OPEN_ACK announces the
+30000 ms (30 seconds). OPEN carries no interval; OPEN_ACK announces the
 sensor's interval. To select a different interval, change this sensor constant
 and rebuild/flash. A compatible collector learns the interval for each
 sensor without a matching hardcoded setting. DATA also uses version 2.
@@ -248,8 +247,8 @@ The Pi binds one UDP socket and retains that same source address/port:
 
 ```text
 Pi -> sensor: OPEN version=2 request=42
-sensor -> Pi: OPEN_ACK version=2 request=42 session=123 interval_ms=120000 node=0123456789abcdef
-sensor -> Pi: DATA version=2 node=0123456789abcdef session=123 seq=1 status=0 average_us=640 moisture_pct=42
+sensor -> Pi: OPEN_ACK version=2 request=42 session=123 interval_ms=30000 node=0123456789abcdef
+sensor -> Pi: DATA version=2 node=0123456789abcdef session=123 seq=1 status=0 us=62,63,61,62,63,62,61,62,63,62
 Pi -> sensor: DATA_ACK session=123 seq=1
 ```
 
@@ -273,7 +272,7 @@ only version 2 advertisements/control packets. Its behavior is:
    session after validating the peer, node, request and session ID.
 4. Replace the fixed eleven-minute missing-DATA timeout with the announced
    interval plus 120000 ms (two minutes). Five-minute reporting then gets a
-   seven-minute timeout; two-minute reporting gets four minutes. Measure the
+   seven-minute timeout; 30-second reporting gets a 150-second timeout. Measure the
    deadline from the last accepted DATA, with OPEN_ACK as the initial baseline;
    repeated ACKs must not keep extending a deadline when DATA is missing.
 5. On timeout, retry the same OPEN every five seconds until acknowledged. A
@@ -281,8 +280,10 @@ only version 2 advertisements/control packets. Its behavior is:
    OPEN; an identical OPEN in an existing session does not reset its schedule.
 
 Keep DATA version 2 validation, duplicate handling, DATA_ACK, logs and systemd
-startup. The collector already supports `average_us` and `moisture_pct`; the
-DATA packet format is unchanged by the handshake update. Older advertisements
+startup. The matching collector accepts exactly ten raw `us` values in 0..10000
+or -1 for a failed measurement. Status zero requires all ten values valid.
+This prototype keeps version 2 but changes DATA from averages to raw values;
+update the collector together with the firmware. Older advertisements
 and control packets are ignored; backward compatibility is not implemented.
 The experimental `sensor_node` branch still uses version 1 control and is not
 supported by this collector.
@@ -290,31 +291,28 @@ supported by this collector.
 After future collector code updates, restart `sensor-collector.service` to load
 them. Flash the matching version 2 sensor firmware before expecting discovery.
 
-### Moisture calculation
+### Raw measurements
 
-Each batch collects ten raw charging times with the existing GPIO/timing logic.
-Exclude negative failures and sort a copy. Q1 and Q3 are medians of the lower
-and upper halves; for an odd valid count, exclude the central value from both
-halves. With ten valid readings, Q1 is the third sorted value and Q3 the eighth.
-Compute `IQR = Q3 - Q1` and `margin = max(1.5 * IQR, 40 us)`. Average only values
-inside the inclusive range `Q1 - margin` through `Q3 + margin`. At least three
-valid and three accepted readings are required; otherwise the result is invalid.
-Quartiles retain half-microsecond precision; the average truncates to whole us.
+SENSE moves from P0.22 to **P0.02/AIN0**. CHARGE stays P0.20 and DISCHARGE
+stays P0.24. Each sample holds the discharge MOSFET on for 10 ms, releases it
+for 10 us, and measures charging to COMP's VDD/2 threshold using TIMER2 at
+1 MHz. PPI/GPIOTE starts charging at a defined timer compare and captures/stops
+the timer at the threshold crossing. Timeout is 10000 us. The same capture
+backend is used on sensor_debug; medium prompts and timed medium phases are
+exclusive to debug and are not ported here. The tested charging resistor is
+300 kohm. Calibration endpoints from the older circuit do not apply.
 
-Only that average is converted: `100 * (average_us - dry_us) / (wet_us - dry_us)`,
-truncated and clamped to 0..100. The static endpoints in `moisture.h` are dry=30 us
-(0%) and wet=1450 us (100%); wet must exceed dry. These define relative wetness,
-not an absolute soil water-content percentage. Automatic calibration is not implemented.
+Every request collects ten readings in acquisition order. The worker queues
+those readings without filtering, averaging or conversion to percentage.
+A failed reading is -1; other samples are still attempted and transmitted,
+with a negative batch status. Old filter/percentage helpers remain available
+but are not used in the network acquisition/send path.
 
-For Q1=Q3=640 us, IQR=0 and the minimum margin gives boundaries 600..680 us:
-610/640/671 us are accepted, while a 900 us spike is rejected if the quartiles
-stay at 640. An average of 640 us gives 42%. The minimum margin applies whenever
-1.5 x IQR is below 40 us, not only when IQR is zero.
-
-Each batch is filtered independently, without smoothing across previous batches
-or adding a deliberate delay. Sustained changes can appear in the next report;
-brief real changes can be rejected along with interference. Network reports
-are now two minutes apart; only `sensor_debug` uses a two-second interval.
+At 30-second reporting, one node sends 2880 packets / 28800 raw values per day.
+The collector retains bounded per-node session state, not measurement history.
+Its log rotates at 5 MiB with three backups (about 20 MiB maximum for that file
+set); manually archived captures are additional disk usage. Faster reporting
+increases traffic and log writes, not an unbounded in-memory readings list.
 
 Receiver requirements:
 
@@ -336,9 +334,9 @@ Authenticated application transport and production commissioning are future work
 
 A dedicated Zephyr thread waits for measurement requests. The first batch is
 requested immediately after a valid OPEN. Subsequent batches are scheduled at
-two-minute uptime deadlines, with about one-second polling granularity. Each
-batch contains ten consecutive measurements, using a 100 ms
-discharge and 10 microsecond release delay for each sample. No extra two-minute
+30-second uptime deadlines, with about one-second polling granularity. Each
+batch contains ten consecutive measurements, using a 10 ms
+discharge and 10 microsecond release delay for each sample. No extra 30-second
 wait is inserted between the ten samples. Filtering and conversion run in the
 sensor worker before results are queued for communication.
 
@@ -375,5 +373,5 @@ protocol verification.
 
 No build or radio/Pi integration test has been performed for this change. Build
 using the existing user-run workflow, then verify attachment, discovery,
-OPEN/OPEN_ACK, the first batch, acknowledgements, two-minute timing, retries and
+OPEN/OPEN_ACK, the first batch, acknowledgements, 30-second timing, retries and
 recovery after restarting either side.
