@@ -1408,3 +1408,16 @@ investigate the sense connection/comparator sampling rather than extending
 discharge. If the node is HIGH with the MOSFET gate HIGH, inspect the discharge
 path and MOSFET source ground. Brief state transitions may be hidden by a
 multimeter. No firmware settings changed for this observation.
+
+## 47. Comparator threshold versus probe capacitance (2026-12-06)
+
+Measuring to VDD/2 does not use only half the probe capacitance: capacitance
+affects the entire charging curve. For an ideal RC starting at zero,
+t = -R*C*ln(1 - Vthreshold/VDD), so elapsed time is proportional to C at any
+fixed threshold. VDD/2 gives 0.693*RC; VDD/8 gives 0.134*RC; 3VDD/4 gives
+1.386*RC. Raising the threshold lengthens measurement and increases time
+separation between capacitance values, but can increase sensitivity to leakage
+or failure to reach the threshold. It also makes the discharge check more
+permissive and could hide residual charge. Lowering it makes that check
+stricter. Neither change fixes the unexplained above-threshold result after
+discharge. Keep VDD/2 pending voltage checks; firmware unchanged.
