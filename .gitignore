@@ -11,3 +11,4 @@ AGENTS.md
 /.venv-linux/
 /.workspace-linux.lock
 /artifacts/sensor-log-latest/
+/logs/
