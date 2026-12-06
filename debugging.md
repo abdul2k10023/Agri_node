@@ -1373,3 +1373,12 @@ initializes the charge/discharge outputs itself. SENSE remains P0.02/AIN0,
 COMP VDD/2, TIMER2 1 MHz and timeout 10000 us. A below-threshold check does not
 prove full discharge: compare against the earlier 100 ms hold for residual
 charge effects. No build or flash run by agent.
+
+## 44. Serial logging for later analysis (2026-12-06)
+
+Added scripts/log_serial.py for Windows/Linux. It asserts USB DTR, displays and
+saves the full serial output with host receipt timestamps, and parses raw
+readings into CSV (received_at, uptime_ms, sample, elapsed_us). Failed -1 values
+are retained. Partial lines are buffered, files flushed per reading and closed
+on Ctrl+C/disconnection. Each run creates new files under ignored logs/serial/.
+Close other serial monitors first. No firmware changes or live capture run.

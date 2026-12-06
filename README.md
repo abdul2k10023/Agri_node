@@ -15,6 +15,33 @@ new measurement method. This is debug firmware only.
 
 ## What runs
 
+### Record serial data
+
+Close the normal monitor first. The logger displays incoming output and saves
+a timestamped full `.log` plus a `.csv` with
+`received_at,uptime_ms,sample,elapsed_us`. Failed readings remain `-1`.
+It asserts USB DTR and flushes each reading. Press Ctrl+C to stop.
+
+Windows:
+
+```powershell
+.\.venv\Scripts\python.exe .\scripts\log_serial.py --port COM13
+```
+
+Linux:
+
+```bash
+./.venv-linux/bin/python scripts/log_serial.py --port /dev/ttyACM0
+```
+
+Requires pySerial, also used by the normal monitor. Files go to ignored
+`logs/serial/`; change this with `--output-dir PATH`. Each run creates new files.
+On disconnection, captured data is preserved; reconnect and run again.
+Host receipt timestamps include USB buffering: use uptime for sample spacing
+and elapsed_us for charging time. Counters restart when the board reboots.
+
+### Raw measurement loop
+
 `main.c` calls `moisture_capture_us()` continuously and prints each raw
 `elapsed_us` immediately when USB DTR is active. Each measurement includes
 30 ms discharge, 10 us release and the charging interval; there is no batch

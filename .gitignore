@@ -10,3 +10,4 @@ SESSION_NOTES.md
 AGENTS.md
 /.venv-linux/
 /.workspace-linux.lock
+/logs/serial/
