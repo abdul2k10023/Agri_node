@@ -1538,3 +1538,57 @@ requested. The statistics below are user-reported, not independently recomputed.
 
 Separately, the user confirms the UF2 copy with an I/O error actually flashed
 the latest application successfully. No firmware changes made for this entry.
+
+## 52. Verified six-phase CSV analysis (2026-12-06)
+
+Source supplied afterward: E:/Startup/iot_moisture_nodes/SW/logs/
+sensor-20261206-155705-021624.csv. Read-only analysis confirms 32573 samples,
+six contiguous labelled phases and zero negative/failed readings. Phase counts
+are 5699, 5729, 5618, 5716, 5732 and 4079. First five phases span about 60 s;
+the last water phase is truncated at 43.48 s. Labels are operator prompts,
+so medium changes that occur late still contaminate the beginning of a phase.
+This verifies and qualifies the user-reported summary in section 51.
+
+For a consistent comparison, use 20..40 s after each phase's first sample;
+CV = population standard deviation / mean * 100, with no outlier filtering:
+
+| Phase | Medium | Mean us | CV % | Range us |
+| --- | --- | --- | --- | --- |
+| 1 | SOIL | 62.323 | 1.183 | 60..64 |
+| 2 | DRY | 8.092 | 3.573 | 8..9 |
+| 3 | WATER | 183.619 | 1.590 | 176..191 |
+| 4 | SOIL | 19.176 | 1.988 | 19..20 |
+| 5 | DRY | 8.008 | 1.102 | 8..9 |
+| 6 | WATER | 188.426 | 1.548 | 181..196 |
+
+Soil is stable within settled windows but its mean differs by about 69% between
+placements; stability is not repeatability. Across 20 s to phase end, soil CVs
+are 1.31% and 1.79%. The claimed 84..87% reduction is mathematically correct
+against an 11.7% baseline, but that baseline could not be reproduced from these
+files with a defined comparable soil window. The unlabelled 30 ms file mixes
+media/transitions: its first 20 s has mean 59.10 us and CV about 3.07%.
+The 60 ms file is steady around 22 us (CV 1.04%) but has no medium labels.
+Do not attribute an improvement to a single setting from these mixed tests.
+
+Dry readings are mostly 8 us with occasional 9 us, not strictly constant.
+Water final-five-second means are 187.58 and 190.44 us, a 1.53% difference,
+supporting the reported approximately 1.6% endpoint repeatability. Settled
+timings thus separate air (~8 us), soil (placement-dependent ~19 or ~62 us)
+and water (~188..190 us); this is not calibrated moisture accuracy.
+
+Water rises over time. Relative to its 20..25 s mean, the final-five-second
+mean rises 2.86% in phase 3 and 1.95% in phase 6. A universal 3..4% drift is
+not established without specifying windows; early samples include transitions.
+The physical cause remains unknown.
+
+Within-phase firmware timestamp spacing is 10..11 ms (~93.6..95.5 samples/s).
+A detrended sine/cosine least-squares frequency scan from 1 to 60 Hz in 0.1 Hz
+steps, using actual nonuniform uptime timestamps in the 20..40 s water windows,
+peaks at 50.0 Hz in both tests. Fitted amplitudes are 2.31 and 3.09 us, explaining
+about 35% and 67% of detrended variance. This supports a 50 Hz-associated
+disturbance, but does not prove a mains coupling path. A uniform-sampling FFT
+would risk aliasing; millisecond timestamps, nonuniform sampling and possible
+timing-correlated artifacts remain limitations. Confirm with isolated power
+or an independently measured electrical waveform before assigning cause.
+The 1 us timer quantization is especially significant at 8 us. No firmware,
+calibration or filtering changes made; no build or flash performed.
