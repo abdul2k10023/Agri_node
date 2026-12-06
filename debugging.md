@@ -1656,3 +1656,13 @@ medium, probe position, resistor, firmware and wiring, changing only supply;
 also note whether the power bank is disconnected from its charger and whether
 USB logging introduces another ground connection. Compare settled-window mean,
 CV and the previously observed 50 Hz-associated component. No firmware change.
+
+## 56. Lower noise but gradual charging-time increase (2026-12-06)
+
+The user reports less short-term noise, while charging time still generally
+increases gradually. Reduced scatter and slow drift are separate effects;
+the power-bank observation does not establish that the longer-term drift is
+resolved. This is a qualitative observation pending a defined capture/window
+and measured drift rate. Cause remains unconfirmed; compare matched settled
+windows with medium, probe position and power conditions recorded. No firmware
+or calibration changes made.
