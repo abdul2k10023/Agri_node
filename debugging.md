@@ -1480,3 +1480,22 @@ scripts/linux/. Run `bash scripts/linux/install-uf2-automount.sh` from the Linux
 checkout and enter the sudo password locally. It installs the rule, reloads
 udev and triggers only attached NICENANO block devices. Installation remains
 unverified until that command completes.
+
+The user subsequently ran the installer successfully: findmnt confirmed
+/mnt/uf2 mounted from /dev/sdb as vfat with sync, uid=1000 and gid=1000.
+This remains an optional machine preference, not a standard install step.
+The flash command must explicitly use `--mount /mnt/uf2`, not the previous
+desktop /media/abdul/NICENANO path. A short optional guide is now in
+scripts/linux/README.md, linked from the main README.
+
+## 50. UF2 copy I/O error followed by application USB (2026-12-06)
+
+User reported cp I/O error writing /mnt/uf2/zephyr.uf2. Read-only Linux checks
+show a 96768-byte built UF2 and kernel messages at 15:21:35 for the bootloader
+USB disconnect, offline writes and FAT errors. At 15:21:36 the board returned
+as Zephyr's Moist Node sensor debug USB device, ttyACM0. The bootloader mount
+was gone. This is consistent with UF2 accepting the image and rebooting while
+Linux still completed writes; it does not prove the exact intended image is
+running. Verify its serial banner/behavior. Do not ignore arbitrary copy errors
+or declare success from drive disappearance alone. No flash retry, firmware
+change or build performed by agent.

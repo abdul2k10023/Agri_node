@@ -188,6 +188,11 @@ before running an installer that verifies it.
 
 ## Ubuntu/Linux (run yourself)
 
+For optional headless UF2 automount at `/mnt/uf2`, see the
+[Linux automount guide](scripts/linux/README.md#optional-uf2-automount-without-a-graphical-login).
+After configuring it, flash with `bash scripts/linux/flash.sh --mount /mnt/uf2`
+instead of the desktop `/media/...` path. It is not required for fresh setup.
+
 ```bash
 git switch sensor_debug
 bash scripts/linux/install.sh
