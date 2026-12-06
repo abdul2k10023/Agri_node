@@ -1,0 +1,1 @@
+ACTION=="add", SUBSYSTEM=="block", ENV{ID_FS_LABEL}=="NICENANO", RUN{program}+="/usr/bin/systemd-mount --no-block --automount=no --bind-device --collect --options=sync,uid=1000,gid=1000 $devnode /mnt/uf2"

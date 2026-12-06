@@ -1472,3 +1472,11 @@ mount path assumes one matching UF2 board at a time. Avoid a simultaneous
 desktop automounter mounting the same drive elsewhere. To undo, remove the
 rule file and reload udev rules. Documentation only: no system rule installed
 and no build or flash performed by the agent.
+
+Installation follow-up: Linux PC verified UID/GID 1000 and a connected,
+unmounted NICENANO vfat device. Noninteractive sudo requires a password, so
+agent installation could not proceed. Added the exact rule and installer to
+scripts/linux/. Run `bash scripts/linux/install-uf2-automount.sh` from the Linux
+checkout and enter the sudo password locally. It installs the rule, reloads
+udev and triggers only attached NICENANO block devices. Installation remains
+unverified until that command completes.
