@@ -1592,3 +1592,19 @@ timing-correlated artifacts remain limitations. Confirm with isolated power
 or an independently measured electrical waveform before assigning cause.
 The 1 us timer quantization is especially significant at 8 us. No firmware,
 calibration or filtering changes made; no build or flash performed.
+
+## 53. Future experiment: 16 MHz TIMER2 capture (2026-12-06)
+
+Consider increasing TIMER2 from 1 MHz to 16 MHz (prescaler 4 -> 0) to inspect
+short dry-probe measurements with 62.5 ns ticks instead of 1 us ticks. An 8 us
+interval would span 128 ticks instead of eight. This improves timing resolution,
+not comparator accuracy, analog stability or immunity to the 50 Hz component.
+
+When implementing, scale the charging-start compare and timer-based timeout
+to ticks (16 ticks/us), subtract the start offset in ticks, and preserve raw
+ticks or fractional microseconds in results/CSV. Returning only integer us
+would discard the additional detail. Review conversion, overflow limits and
+capture behavior; keep the existing PPI/GPIOTE synchronization, comparator
+threshold and discharge unchanged for a controlled comparison. Hardware and
+comparator delays still limit total measurement accuracy. Proposal only:
+current firmware remains at 1 MHz; no build or flash performed.
