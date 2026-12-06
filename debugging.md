@@ -1264,3 +1264,42 @@ new messages afterward. A fresh session after flashing is needed for the
 collector to learn the changed interval immediately; restarting the collector
 after the flash achieves that without waiting for the old session timeout.
 No build or flash is performed by the agent.
+
+## 38. Lower charging resistance and comparator proposal (2026-12-06)
+
+The probe is a separate solder-mask-covered PCB connected by approximately
+7 cm wires. The current soil measurements use a mains-powered adapter, not a
+laptop. Fixed-capacitor tests were stable, while the probe still shows swings.
+The latest downloaded log ends at 2026-12-06 00:40:15; its final session has
+169 successful readings, spanning 342..704 us (mean approximately 555 us).
+These observations do not establish mains coupling as the cause.
+
+The user proposes lowering the 1 Mohm charging resistor to reduce the sensing
+node impedance and susceptibility to external interference. This is a test
+hypothesis, not a confirmed fix. Await the user's resistor value and results;
+do not change firmware settings during that comparison. Record the resistor,
+power source, probe position and resulting raw timings. Lower resistance also
+shortens charging time, making the present approximately 30.5 us RTC resolution
+more significant. Existing dry/wet endpoints cannot be assumed valid after a
+resistor change; displayed percentages are provisional.
+
+The user also proposes COMP/LPCOMP -> PPI -> hardware TIMER capture, retaining
+GPIO-controlled NMOS discharge. This could define the voltage threshold and
+capture its crossing without GPIO polling latency; it does not eliminate
+analog interference. Proposed experiment: COMP with a VDD-relative threshold
+(initially VDD/2), a 1 MHz hardware timer, PPI capture on the rising threshold
+crossing, and a hardware-synchronized charging edge/timer start. Keep the
+100 ms discharge, batch/filter logic and network protocol unchanged. Verify
+timer, PPI and GPIOTE resource ownership against Zephyr/OpenThread before use;
+include comparator READY handling, stale-event clearing, timeout and cleanup.
+
+Hardware constraint: current SENSE P0.22 is digital-only and cannot be selected
+as COMP/LPCOMP's analog input. The sense connection would need an exposed,
+unused AIN pin, for example P0.02/AIN0 if available on this particular board.
+Charging P0.20 and discharge P0.24 can remain unchanged. No comparator firmware
+or wiring changes have been made; obtain approval for the new sense pin and
+firmware experiment first. A threshold/timing change requires new calibration
+endpoints before moisture percentages can be compared quantitatively.
+
+References: [Nordic COMP](https://docs.nordicsemi.com/r/bundle/ps_nrf52840/page/comp.html)
+and [nRF52840 pin assignments](https://docs.nordicsemi.com/r/bundle/ps_nrf52840/page/pin.html).
