@@ -78,7 +78,9 @@ static int capture_init(void)
     /* Voltage = (TH + 1) / 64 * VDD: 31 selects VDD/2. */
     nrf_comp_th_set(NRF_COMP, (nrf_comp_th_t){ .th_down = 31, .th_up = 31 });
     nrf_comp_hysteresis_set(NRF_COMP, NRF_COMP_HYST_NO_HYST);
+#if NRF_COMP_HAS_ISOURCE
     nrf_comp_isource_set(NRF_COMP, NRF_COMP_ISOURCE_OFF);
+#endif
     initialized = true;
     return 0;
 }

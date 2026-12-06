@@ -1350,3 +1350,11 @@ Removed the optional multimeter test source/header, Kconfig option, prj.conf
 setting, conditional CMake source and main entry point on sensor_debug. Removed
 its README instructions; historical debugging notes remain intact. Normal
 COMP/PPI/TIMER sampling and the 100 ms discharge are unchanged. No build run.
+
+## 42. Guard optional comparator current-source API (2026-12-06)
+
+The user build reported an implicit declaration of nrf_comp_isource_set.
+The nrfx HAL exposes this API only when NRF_COMP_HAS_ISOURCE is true.
+Guard the OFF configuration with that same feature macro so builds without
+this optional register skip the absent API. Threshold and timing are unchanged.
+No build run by agent.
