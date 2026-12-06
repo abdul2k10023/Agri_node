@@ -1421,3 +1421,16 @@ or failure to reach the threshold. It also makes the discharge check more
 permissive and could hide residual charge. Lowering it makes that check
 stricter. Neither change fixes the unexplained above-threshold result after
 discharge. Keep VDD/2 pending voltage checks; firmware unchanged.
+
+## 48. Timed soil/dry/water raw test, 10 ms discharge (2026-12-06)
+
+At user request, discharge is now 10 ms. Repeating sequence: SOIL, DRY, WATER,
+with a ten-second changeover before each sixty-second recording phase,
+including an initial ten-second preparation for SOIL. No samples during
+changeovers; countdown prompts identify the next medium. Each raw line includes
+medium=SOIL/DRY/WATER; scripts/log_serial.py adds a medium CSV column and still
+accepts older unlabelled raw lines. Labels reflect the prompted medium, not
+automatic detection. COMP threshold, timer, pins and timeout stay unchanged.
+Shorter discharge may reveal residual-charge effects; results pending.
+Record windows are checked between measurements and can overrun by one sample.
+No build or flash performed by agent.

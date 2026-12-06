@@ -6,12 +6,12 @@ from pathlib import Path
 import re
 import sys
 
-READING = re.compile(r'^uptime=(\d+) ms sample=(\d+) elapsed_us=(-?\d+)\s*$')
+READING = re.compile(r'^uptime=(\d+) ms sample=(\d+) elapsed_us=(-?\d+)(?: medium=(SOIL|DRY|WATER))?\s*$')
 
 
 def parse_reading(line):
     match = READING.fullmatch(line)
-    return tuple(map(int, match.groups())) if match else None
+    return (*map(int, match.groups()[:3]), match.group(4) or '') if match else None
 
 
 def main():
@@ -39,7 +39,7 @@ def main():
         with raw_path.open('x', encoding='utf-8', buffering=1) as raw, \
                 csv_path.open('x', encoding='utf-8', newline='') as csv_file:
             writer = csv.writer(csv_file)
-            writer.writerow(['received_at', 'uptime_ms', 'sample', 'elapsed_us'])
+            writer.writerow(['received_at', 'uptime_ms', 'sample', 'elapsed_us', 'medium'])
             csv_file.flush()
             try:
                 while True:

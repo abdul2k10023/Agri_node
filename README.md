@@ -19,7 +19,7 @@ new measurement method. This is debug firmware only.
 
 Close the normal monitor first. The logger displays incoming output and saves
 a timestamped full `.log` plus a `.csv` with
-`received_at,uptime_ms,sample,elapsed_us`. Failed readings remain `-1`.
+`received_at,uptime_ms,sample,elapsed_us,medium`. Failed readings remain `-1`.
 It asserts USB DTR and flushes each reading. Press Ctrl+C to stop.
 
 Windows:
@@ -44,8 +44,14 @@ and elapsed_us for charging time. Counters restart when the board reboots.
 
 `main.c` calls `moisture_capture_us()` continuously and prints each raw
 `elapsed_us` immediately when USB DTR is active. Each measurement includes
-60 ms discharge, 10 us release and the charging interval; there is no batch
-wait. Expect roughly 16 readings/second, depending on charging and USB output.
+10 ms discharge, 10 us release and the charging interval; there is no batch
+wait during recording. Expect up to roughly 100 readings/second, reduced by
+charging, scheduling and USB output. The sequence repeats SOIL -> DRY -> WATER:
+ten seconds to place the probe in the prompted medium, then sixty seconds of
+raw recording. No measurements run during changeovers. Each reading includes
+`medium=SOIL`, `medium=DRY` or `medium=WATER`, also saved in CSV. These are
+operator prompts, not automatic detection of the actual medium. An initial
+ten-second changeover allows preparation for SOIL. Timing starts at boot.
 The printed microseconds measure charging only. No average, IQR filter or
 percentage is applied in this raw stream; those helper functions remain
 available in `moisture.c`. The LED toggles every 16 readings. The older batch
