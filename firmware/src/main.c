@@ -51,7 +51,7 @@ int main(void)
                        CONFIG_BOARD_TARGET);
                 printk("SENSE=P0.02/AIN0 CHARGE=P0.20 DISCHARGE=P0.24\n");
                 printk("Continuous unfiltered raw readings; -1=failed sample\n");
-                printk("COMP VDD/2; TIMER2 1 MHz; discharge 30 ms; no batch wait\n");
+                printk("COMP VDD/2; TIMER2 1 MHz; discharge 60 ms; no batch wait\n");
             }
         }
 

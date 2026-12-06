@@ -1382,3 +1382,10 @@ readings into CSV (received_at, uptime_ms, sample, elapsed_us). Failed -1 values
 are retained. Partial lines are buffered, files flushed per reading and closed
 on Ctrl+C/disconnection. Each run creates new files under ignored logs/serial/.
 Close other serial monitors first. No firmware changes or live capture run.
+
+## 45. Compare 60 ms discharge (2026-12-06)
+
+At user request, increase the discharge hold from 30 to 60 ms to compare raw
+reading stability. Update the startup banner and README. Continuous raw output,
+COMP VDD/2, TIMER2 1 MHz, timeout and pins are unchanged. Expected throughput
+is roughly 16 readings/second. Results pending; no build or flash run by agent.

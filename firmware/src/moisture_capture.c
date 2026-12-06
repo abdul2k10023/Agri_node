@@ -98,7 +98,7 @@ int64_t moisture_capture_us(void)
     }
     nrf_gpio_pin_clear(CHARGE_PIN);
     nrf_gpio_pin_set(DISCHARGE_PIN);
-    k_msleep(30);
+    k_msleep(60);
     nrf_comp_event_clear(NRF_COMP, NRF_COMP_EVENT_READY);
     nrf_comp_task_trigger(NRF_COMP, NRF_COMP_TASK_START);
     int64_t deadline = k_uptime_get() + 10;
