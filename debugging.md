@@ -1434,3 +1434,41 @@ automatic detection. COMP threshold, timer, pins and timeout stay unchanged.
 Shorter discharge may reveal residual-charge effects; results pending.
 Record windows are checked between measurements and can overrun by one sample.
 No build or flash performed by agent.
+
+## 49. Linux UF2 drive automount without desktop login (2026-12-06)
+
+The user currently has to mount the UF2 bootloader drive manually. To mount
+it on detection without relying on a graphical desktop session, create a
+udev rule invoking systemd-mount. First verify the Linux user's numeric UID
+and GID with `id` and verify the bootloader label with `lsblk -f` while the
+board is in UF2 mode. The example assumes label NICENANO and UID/GID 1000;
+replace these if the actual values differ.
+
+```bash
+id
+lsblk -f
+sudo mkdir -p /mnt/uf2
+sudo nano /etc/udev/rules.d/99-nicenano.rules
+```
+
+Paste this as one line:
+
+```udev
+ACTION=="add", SUBSYSTEM=="block", ENV{ID_FS_LABEL}=="NICENANO", RUN{program}+="/usr/bin/systemd-mount --no-block --automount=no --bind-device --collect --options=sync,uid=1000,gid=1000 $devnode /mnt/uf2"
+```
+
+Reload the rules, then reconnect the board in UF2 bootloader mode:
+
+```bash
+sudo udevadm control --reload-rules
+findmnt /mnt/uf2
+ls /mnt/uf2
+```
+
+The rule mounts only when the bootloader drive appears; the mount disappears
+when flashing reboots/disconnects the board. Use /mnt/uf2 as the UF2 destination
+in the Linux flash command instead of the desktop mount location. This single
+mount path assumes one matching UF2 board at a time. Avoid a simultaneous
+desktop automounter mounting the same drive elsewhere. To undo, remove the
+rule file and reload udev rules. Documentation only: no system rule installed
+and no build or flash performed by the agent.
