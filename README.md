@@ -13,40 +13,6 @@ captures and stops the timer. Existing percentage endpoints and the 40 us
 filter margin are retained for comparison, but need reevaluation with this
 new measurement method. This is debug firmware only.
 
-## Optional slow GPIO test for a multimeter
-
-Normal sampling is enabled: `CONFIG_MOISTURE_SLOW_GPIO_TEST=n` in
-`firmware/prj.conf`. It uses COMP at VDD/2 with 1 MHz TIMER2/PPI capture, 100 ms discharge, 10 us release,
-10000 us charge timeout and two-second ten-reading batches. To run the optional
-test below, set the option to `y`, rebuild and flash. It runs on `sensor_debug`,
-not on the network image. No moisture readings are collected in that test mode.
-
-Set the meter to DC volts and leave its black lead on the circuit's common GND.
-Measure the listed pins with the red lead. VDD means the controller's logic
-supply, normally about 3.3 V. Each state lasts 15 seconds and the cycle repeats;
-the terminal shows the current state and remaining time. You can measure a
-different point on each cycle. States keep cycling even if the terminal closes.
-
-| State | P0.20 CHARGE | P0.24 DISCHARGE/gate | P0.02 SENSE |
-| --- | --- | --- | --- |
-| DISCHARGE | Near 0 V | Near VDD | Near 0 V |
-| RELEASED | Near 0 V | Near 0 V | Should remain LOW after discharge |
-| CHARGING | Near VDD | Near 0 V | Should rise toward VDD if the charge path works |
-
-Also compare the actual P0.20 voltage with the voltage at the charging resistor's
-input, and measure its other end at the capacitor/SENSE node. This separates a
-GPIO/wire problem from the resistor, discharge MOSFET or sensing node. The
-software prints commanded levels and digital SENSE (`0`/`1`, negative on error),
-not measured voltages. A correct command does not prove the external voltage.
-Output command errors stop the test and request charging OFF/discharge ON.
-The normal LED heartbeat is not run in this temporary mode.
-
-Build and flash using the commands below (use a clean build for the new Kconfig
-option), then open the monitor. To restore normal readings, set
-`CONFIG_MOISTURE_SLOW_GPIO_TEST=n`, rebuild and flash. `moisture.c` measurement
-timing, filtering and calibration have not been changed by adding this test.
-The remaining measurement description applies when the test is disabled.
-
 ## What runs
 
 `main.c` configures the onboard LED, then calls `ping_moisture_sensor()` directly

@@ -1342,3 +1342,11 @@ and spread first; the retained 30/1450 us percentage endpoints and 40 us IQR
 minimum margin have not been retuned. Both resistor and measurement method
 have changed, so any improvement cannot yet be attributed to either alone.
 No firmware settings changed for this hardware update.
+
+
+## 41. Remove slow GPIO test (2026-12-06)
+
+Removed the optional multimeter test source/header, Kconfig option, prj.conf
+setting, conditional CMake source and main entry point on sensor_debug. Removed
+its README instructions; historical debugging notes remain intact. Normal
+COMP/PPI/TIMER sampling and the 100 ms discharge are unchanged. No build run.

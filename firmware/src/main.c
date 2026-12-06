@@ -9,9 +9,6 @@
 #include <zephyr/version.h>
 
 #include "moisture.h"
-#if defined(CONFIG_MOISTURE_SLOW_GPIO_TEST)
-#include "moisture_gpio_test.h"
-#endif
 
 #define SAMPLE_INTERVAL_MS 2000
 
@@ -38,9 +35,6 @@ int main(void)
         return err;
     }
 
-#if defined(CONFIG_MOISTURE_SLOW_GPIO_TEST)
-    return moisture_gpio_test_run(console);
-#endif
 
     int64_t next_sample = k_uptime_get();
 
