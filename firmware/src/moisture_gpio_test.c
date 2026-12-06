@@ -7,7 +7,7 @@
 #include <zephyr/kernel.h>
 #include <zephyr/sys/printk.h>
 
-#define GPIO_SENSE 22
+#define GPIO_SENSE 2
 #define GPIO_CHARGE 20
 #define GPIO_DISCHARGE 24
 #define STATE_HOLD_MS 15000
@@ -20,9 +20,9 @@ static const struct {
     int discharge;
     const char *expected;
 } states[] = {
-    { "DISCHARGE", 0, 1, "P0.20=0V; P0.24=VDD; SENSE P0.22 near 0V" },
-    { "RELEASED", 0, 0, "P0.20=0V; P0.24=0V; SENSE P0.22 should stay LOW" },
-    { "CHARGING", 1, 0, "P0.20=VDD; P0.24=0V; SENSE P0.22 should rise toward VDD" },
+    { "DISCHARGE", 0, 1, "P0.20=0V; P0.24=VDD; SENSE P0.02 near 0V" },
+    { "RELEASED", 0, 0, "P0.20=0V; P0.24=0V; SENSE P0.02 should stay LOW" },
+    { "CHARGING", 1, 0, "P0.20=VDD; P0.24=0V; SENSE P0.02 should rise toward VDD" },
 };
 
 static int apply_state(unsigned int state)

@@ -55,11 +55,12 @@ int main(void)
                 printk("\nMoist Node sensor debug: Zephyr %s\n", KERNEL_VERSION_STRING);
                 printk("Board: %s | UF2 application | USB console ready\n",
                        CONFIG_BOARD_TARGET);
-                printk("SENSE=P0.22 CHARGE=P0.20 DISCHARGE=P0.24\n");
+                printk("SENSE=P0.02/AIN0 CHARGE=P0.20 DISCHARGE=P0.24\n");
                 printk("%d raw charge times every %d ms; -1=failed sample; %d.%dx IQR filter\n",
                        MOISTURE_SAMPLE_COUNT, SAMPLE_INTERVAL_MS,
                        MOISTURE_IQR_MULTIPLIER_TENTHS / 10,
                        MOISTURE_IQR_MULTIPLIER_TENTHS % 10);
+                printk("COMP VDD/2; TIMER2 1 MHz hardware capture; discharge 100 ms\n");
                 printk("Minimum IQR margin: %d us\n", MOISTURE_MIN_MARGIN_US);
                 printk("Provisional wetness endpoints: dry=%d us, wet=%d us\n",
                        MOISTURE_DRY_US, MOISTURE_WET_US);

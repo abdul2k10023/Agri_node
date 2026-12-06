@@ -5,10 +5,18 @@ measurement image. OpenThread, UDP, SRP, network keys and Bluetooth are removed
 or disabled. No Pi, receiver, radio RCP, network connection or application
 handshake is needed.
 
+Move the SENSE wire from P0.22 to **P0.02 / AIN0** before testing this image.
+Charge P0.20 and discharge P0.24 stay unchanged. COMP detects VDD/2; PPI
+captures TIMER2 at 1 MHz. A timer compare event starts charging through GPIOTE,
+so software polling does not define the measured interval. The first crossing
+captures and stops the timer. Existing percentage endpoints and the 40 us
+filter margin are retained for comparison, but need reevaluation with this
+new measurement method. This is debug firmware only.
+
 ## Optional slow GPIO test for a multimeter
 
 Normal sampling is enabled: `CONFIG_MOISTURE_SLOW_GPIO_TEST=n` in
-`firmware/prj.conf`. It retains RTC timing, 100 ms discharge, 10 us release,
+`firmware/prj.conf`. It uses COMP at VDD/2 with 1 MHz TIMER2/PPI capture, 100 ms discharge, 10 us release,
 10000 us charge timeout and two-second ten-reading batches. To run the optional
 test below, set the option to `y`, rebuild and flash. It runs on `sensor_debug`,
 not on the network image. No moisture readings are collected in that test mode.
@@ -19,7 +27,7 @@ supply, normally about 3.3 V. Each state lasts 15 seconds and the cycle repeats;
 the terminal shows the current state and remaining time. You can measure a
 different point on each cycle. States keep cycling even if the terminal closes.
 
-| State | P0.20 CHARGE | P0.24 DISCHARGE/gate | P0.22 SENSE |
+| State | P0.20 CHARGE | P0.24 DISCHARGE/gate | P0.02 SENSE |
 | --- | --- | --- | --- |
 | DISCHARGE | Near 0 V | Near VDD | Near 0 V |
 | RELEASED | Near 0 V | Near 0 V | Should remain LOW after discharge |
@@ -51,13 +59,13 @@ The GPIO measurement sequence is unchanged:
 
 | Signal | Nordic GPIO |
 | --- | --- |
-| SENSE input | P0.22 |
+| SENSE input | P0.02 |
 | CHARGE output | P0.20 |
 | DISCHARGE output | P0.24 |
 
 Each sample uses a 100 ms discharge hold (increased from 20 ms for a discharge
 comparison trial), the unchanged 10 microsecond release delay,
-10,000 microsecond charge timeout and existing cycle-counter conversion. The
+10,000 microsecond charge timeout and hardware comparator capture. The
 ten readings are collected together, not spaced two seconds apart. Failed
 readings are excluded, then a sorted copy is filtered using 1.5 x IQR boundaries.
 The accepted times are averaged, and only that final average is converted to
@@ -113,7 +121,7 @@ Example USB output (illustrative, using dry=100 us and wet=1,000 us):
 
 ```text
 Moist Node sensor debug: Zephyr ...
-SENSE=P0.22 CHARGE=P0.20 DISCHARGE=P0.24
+SENSE=P0.02 CHARGE=P0.20 DISCHARGE=P0.24
 10 raw charge times every 2000 ms; -1=failed sample; 1.5x IQR filter
 Minimum IQR margin: 40 us
 uptime=2210 ms batch=2 status=0 us=550,550,550,550,550,550,550,550,550,2000 valid=10 accepted=9 filter_status=0 average_us=550 moisture_pct=50 LED=heartbeat running
