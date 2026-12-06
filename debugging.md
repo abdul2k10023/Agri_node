@@ -1645,3 +1645,14 @@ collector startup line. The home-directory convenience script was backed up
 and updated too. No new sensor DATA can be verified until matching firmware is
 flashed. Pi available memory was about 243 MiB at inspection; reporting rate
 is not expected to create unbounded memory growth.
+
+## 55. Reduced noise with power-bank supply (2026-12-06)
+
+The user observes that noise appears to decrease after powering the nRF board
+from a power bank instead of the DC adapter. This supports investigating
+supply noise or coupling through the adapter, but does not establish a mains
+coupling path or quantify improvement. Record matched captures with the same
+medium, probe position, resistor, firmware and wiring, changing only supply;
+also note whether the power bank is disconnected from its charger and whether
+USB logging introduces another ground connection. Compare settled-window mean,
+CV and the previously observed 50 Hz-associated component. No firmware change.
