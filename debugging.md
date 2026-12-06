@@ -1389,3 +1389,22 @@ At user request, increase the discharge hold from 30 to 60 ms to compare raw
 reading stability. Update the startup banner and README. Continuous raw output,
 COMP VDD/2, TIMER2 1 MHz, timeout and pins are unchanged. Expected throughput
 is roughly 16 readings/second. Results pending; no build or flash run by agent.
+
+## 46. Repeated above-threshold result after discharge in soil (2026-12-06)
+
+User reports repeated `Sensor above VDD/2 after discharge` around uptime
+119 seconds, samples 1960 onward, approximately 60 ms apart. This happens
+before charging/timer capture: charge is commanded LOW, discharge HIGH for
+60 ms, COMP START/READY/SAMPLE then RESULT indicates above threshold.
+It is not a charging timeout or filter rejection. Actual sensing voltage has
+not been measured, so do not attribute it to residual charge or a failed MOSFET
+without checking hardware and comparator input/configuration.
+
+While failures repeat, measure relative to common GND: P0.20 should be near
+0 V, P0.24 near VDD for almost the entire retry cycle, and P0.02/AIN0 plus
+the physical capacitor node should be near 0 V. Verify the sense wire really
+moved from P0.22 to P0.02. If the physical node is LOW but COMP reports HIGH,
+investigate the sense connection/comparator sampling rather than extending
+discharge. If the node is HIGH with the MOSFET gate HIGH, inspect the discharge
+path and MOSFET source ground. Brief state transitions may be hidden by a
+multimeter. No firmware settings changed for this observation.
