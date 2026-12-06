@@ -68,6 +68,10 @@ static int capture_init(void)
     nrf_timer_mode_set(NRF_TIMER2, NRF_TIMER_MODE_TIMER);
     nrf_timer_bit_width_set(NRF_TIMER2, NRF_TIMER_BIT_WIDTH_32);
     NRF_TIMER2->PRESCALER = 4; /* 16 MHz / 16 = 1 MHz. */
+    nrf_gpio_pin_clear(CHARGE_PIN);
+    nrf_gpio_pin_clear(DISCHARGE_PIN);
+    nrf_gpio_cfg_output(CHARGE_PIN);
+    nrf_gpio_cfg_output(DISCHARGE_PIN);
     nrf_gpio_cfg_input(SENSE_PIN, NRF_GPIO_PIN_NOPULL);
     nrf_gpio_input_disconnect(SENSE_PIN);
     nrf_comp_enable(NRF_COMP);
@@ -94,7 +98,7 @@ int64_t moisture_capture_us(void)
     }
     nrf_gpio_pin_clear(CHARGE_PIN);
     nrf_gpio_pin_set(DISCHARGE_PIN);
-    k_msleep(100);
+    k_msleep(30);
     nrf_comp_event_clear(NRF_COMP, NRF_COMP_EVENT_READY);
     nrf_comp_task_trigger(NRF_COMP, NRF_COMP_TASK_START);
     int64_t deadline = k_uptime_get() + 10;

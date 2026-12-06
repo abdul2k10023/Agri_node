@@ -1358,3 +1358,18 @@ The nrfx HAL exposes this API only when NRF_COMP_HAS_ISOURCE is true.
 Guard the OFF configuration with that same feature macro so builds without
 this optional register skip the absent API. Threshold and timing are unchanged.
 No build run by agent.
+
+
+## 43. Continuous raw stream, 30 ms discharge (2026-12-06)
+
+At user request, shorten each discharge from 100 to 30 ms. The debug main loop
+now calls moisture_capture_us directly and prints each elapsed_us immediately,
+without ten-sample batching or the two-second deadline. Charging time excludes
+discharge and printing. Expected throughput is roughly 30 samples/second,
+depending on charging, scheduler and USB output. No filter or percentage is
+applied to this stream; existing calculation helpers remain unchanged. Output
+is gated by USB DTR; LED toggles every 16 readings. The capture backend now
+initializes the charge/discharge outputs itself. SENSE remains P0.02/AIN0,
+COMP VDD/2, TIMER2 1 MHz and timeout 10000 us. A below-threshold check does not
+prove full discharge: compare against the earlier 100 ms hold for residual
+charge effects. No build or flash run by agent.

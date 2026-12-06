@@ -15,11 +15,14 @@ new measurement method. This is debug firmware only.
 
 ## What runs
 
-`main.c` configures the onboard LED, then calls `ping_moisture_sensor()` directly
-in the main Zephyr thread. It collects ten consecutive raw charge times on
-approximately two-second start-to-start deadlines. The first batch starts at
-boot. The LED toggles each batch. Sampling continues with the USB terminal
-closed; opening the terminal prints a fresh banner and subsequent batches.
+`main.c` calls `moisture_capture_us()` continuously and prints each raw
+`elapsed_us` immediately when USB DTR is active. Each measurement includes
+30 ms discharge, 10 us release and the charging interval; there is no batch
+wait. Expect roughly 30 readings/second, depending on charging and USB output.
+The printed microseconds measure charging only. No average, IQR filter or
+percentage is applied in this raw stream; those helper functions remain
+available in `moisture.c`. The LED toggles every 16 readings. The older batch
+calculation and output descriptions below are retained as reference only.
 
 The GPIO measurement sequence is unchanged:
 
