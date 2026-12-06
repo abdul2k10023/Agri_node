@@ -1330,3 +1330,15 @@ reference and timing differ from GPIO/RTC measurements. Analog noise can still
 cross the comparator threshold. No build, flash or hardware validation run.
 The lower-resistance test remains pending user results. The network branch's
 uncommitted one-minute interval edit is preserved in a named git stash.
+
+## 40. Charging resistor changed to 300 kohm (2026-12-06)
+
+The user reports replacing the 1 Mohm charging resistor with 300 kohm.
+Results are pending. With the same capacitance and threshold, ideal RC
+charging time scales to 0.3 times the previous value. The comparator change
+also changes the threshold, so this ratio must not be used directly to compare
+the old GPIO readings with the new comparator readings. Assess raw average_us
+and spread first; the retained 30/1450 us percentage endpoints and 40 us IQR
+minimum margin have not been retuned. Both resistor and measurement method
+have changed, so any improvement cannot yet be attributed to either alone.
+No firmware settings changed for this hardware update.
