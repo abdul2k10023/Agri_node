@@ -1499,3 +1499,42 @@ Linux still completed writes; it does not prove the exact intended image is
 running. Verify its serial banner/behavior. Do not ignore arbitrary copy errors
 or declare success from drive disappearance alone. No flash retry, firmware
 change or build performed by agent.
+
+## 51. User-reported six-phase results and interpretation (2026-12-06)
+
+Setup: 300 kohm charge resistor, COMP at VDD/2, PPI capture and 1 MHz TIMER2;
+current test uses 10 ms discharge. User reports 32573 samples across six
+SOIL/DRY/WATER phases. The capture was not found in either checkout's default
+log location or common Linux workspace/download locations; its path has been
+requested. The statistics below are user-reported, not independently recomputed.
+
+- Soil variation reportedly fell from 11.7% to 1.5..1.9%. This corresponds
+  arithmetically to an 83.8..87.2% relative reduction, provided the same metric
+  (for example standard deviation / mean) and comparable windows were used.
+  Resistor, threshold, timing and discharge changed together, so this does not
+  isolate which change caused the improvement.
+- Dry readings reportedly stayed at 8 us; water means differed by about 1.6%
+  between tests. Repeated 8 us readings demonstrate repeatability at available
+  resolution, not sub-microsecond accuracy. Compare equivalent settled windows
+  to distinguish water repeatability from immersion drift.
+- Reported air-to-water range is approximately 8..187 us, a 179 us span and
+  23.4:1 timing ratio. This supports media differentiation under these test
+  conditions, not calibrated soil moisture accuracy or linearity.
+- A gradual 3..4% rise during water immersion is reported. Dielectric
+  relaxation, temperature, coating absorption, wetting/position changes and
+  electronics settling are hypotheses; this capture alone cannot identify
+  the mechanism. Compare within-phase trends with repeated settled windows.
+- Frequency analysis reportedly suggests 50 Hz interference, especially in
+  water. This remains unconfirmed. If six phases each cover 60 s, the reported
+  count implies about 90.5 samples/s on average (Nyquist about 45.2 Hz).
+  A 50 Hz source would alias under uniform sampling at that rate. Use actual
+  firmware timestamps within each phase, exclude ten-second changeovers and
+  account for nonuniform spacing; do not identify mains from an FFT peak alone.
+- TIMER2 quantization is 1 us: one tick is 12.5% of an 8 us reading but only
+  about 0.53% of 187 us. This limits low-capacitance detail; timer resolution
+  is not total accuracy, which also includes comparator/reference and circuit
+  effects. Inspect phase counts, failures, mean, standard deviation, CV and
+  early-versus-late means once the raw capture is available.
+
+Separately, the user confirms the UF2 copy with an I/O error actually flashed
+the latest application successfully. No firmware changes made for this entry.
