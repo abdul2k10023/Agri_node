@@ -1673,3 +1673,8 @@ The user confirms that artifacts/soil-data-2026-12-07.log was recorded with
 the sensor powered by a Li-ion battery. This records the supply used for that
 dataset; charger connection and any additional USB/ground connections were
 not specified. No firmware or calibration changes made.
+
+The user reports that the observed noise disappeared after switching to the
+Li-ion battery. A gradual increase in charging time remains and requires
+analysis of this capture. This is the user's observation; the drift rate and
+cause have not yet been quantified or established.
