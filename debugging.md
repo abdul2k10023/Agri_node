@@ -1678,3 +1678,11 @@ The user reports that the observed noise disappeared after switching to the
 Li-ion battery. A gradual increase in charging time remains and requires
 analysis of this capture. This is the user's observation; the drift rate and
 cause have not yet been quantified or established.
+
+The user's leading hypothesis is moisture absorption by the probe PCB's FR4
+or solder mask, causing the gradual charging-time increase. This remains
+unconfirmed: the log alone cannot distinguish material absorption from surface
+wetting, temperature or electrical drift. A controlled wet/dry/recovery test
+with fixed probe position and recorded temperature would help assess this
+hypothesis; reversibility and repeatable settling should be checked. No
+firmware or calibration changes made.
