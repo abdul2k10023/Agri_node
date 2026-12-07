@@ -1666,3 +1666,10 @@ resolved. This is a qualitative observation pending a defined capture/window
 and measured drift rate. Cause remains unconfirmed; compare matched settled
 windows with medium, probe position and power conditions recorded. No firmware
 or calibration changes made.
+
+## 57. Soil capture powered by Li-ion battery (2026-12-07)
+
+The user confirms that artifacts/soil-data-2026-12-07.log was recorded with
+the sensor powered by a Li-ion battery. This records the supply used for that
+dataset; charger connection and any additional USB/ground connections were
+not specified. No firmware or calibration changes made.
