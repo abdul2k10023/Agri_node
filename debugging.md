@@ -1686,3 +1686,32 @@ wetting, temperature or electrical drift. A controlled wet/dry/recovery test
 with fixed probe position and recorded temperature would help assess this
 hypothesis; reversibility and repeatable settling should be checked. No
 firmware or calibration changes made.
+
+## 58. Stable water timing and proposed soil polarization test (2026-12-08)
+
+The user observes that charging time in water remains almost constant in the
+latest water capture (artifacts/sensor-data-2026-12-08-water.log), unlike the
+gradual rise observed in soil. This is a reported trend, not yet quantified
+here using matched windows.
+
+User hypothesis: ions in water can redistribute quickly near the insulated
+probe surfaces, giving a higher charging time promptly. In soil, redistribution
+through connected water-filled pores and changing contact as soil settles may
+be slower, potentially causing delayed polarization and a rising measured
+charging time. The user proposes shortening excitation to limit this effect.
+This mechanism is unconfirmed: the electrodes are insulated, so the proposal
+concerns redistribution outside the solder mask, not demonstrated direct ion
+contact with copper. Stable water timing alone does not distinguish this
+hypothesis from PCB/coating absorption, soil contact or temperature effects.
+
+Proposed next hardware experiment: reduce the charging resistor from 300 kohm
+to 30..50 kohm, retaining the comparator threshold and other settings for a
+controlled comparison. For an ideal RC with unchanged capacitance/threshold,
+charging times become about 10..17% of their 300 kohm values. An 8 us dry
+reading would become roughly 0.8..1.3 us, making the present 1 us timer output
+too coarse for useful dry-probe detail; revisit the planned 16 MHz raw-tick
+capture before interpreting low-end differences. A smaller resistor does not
+by itself establish reduced ionic effects: probe voltage waveform, excitation
+duration/duty cycle and time between samples also need consideration. Record
+wet/dry/recovery drift under matched conditions. Resistor change is proposed,
+not confirmed installed; no firmware or calibration changes made.
