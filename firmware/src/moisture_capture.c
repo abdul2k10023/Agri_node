@@ -12,7 +12,7 @@
 #include <nrfx_gpiote.h>
 #include <helpers/nrfx_gppi.h>
 
-/* Debug-only ownership: TIMER2 and COMP must have no other driver enabled. */
+/* Application ownership: TIMER2 and COMP must have no other driver enabled. */
 BUILD_ASSERT(!DT_NODE_HAS_STATUS(DT_NODELABEL(timer2), okay),
              "TIMER2 must be disabled in devicetree; application owns its registers");
 BUILD_ASSERT(!IS_ENABLED(CONFIG_COMPARATOR), "COMP is owned by moisture capture");
@@ -22,6 +22,8 @@ BUILD_ASSERT(!IS_ENABLED(CONFIG_COMPARATOR), "COMP is owned by moisture capture"
 #define DISCHARGE_PIN 24
 #define TIMEOUT_US 10000U
 #define START_US 10U
+#define START_TICKS (START_US * MOISTURE_TICKS_PER_US)
+#define TIMEOUT_TICKS (TIMEOUT_US * MOISTURE_TICKS_PER_US)
 
 static nrfx_gppi_handle_t start_link, capture_link;
 static uint8_t charge_channel;
@@ -67,7 +69,7 @@ static int capture_init(void)
     }
     nrf_timer_mode_set(NRF_TIMER2, NRF_TIMER_MODE_TIMER);
     nrf_timer_bit_width_set(NRF_TIMER2, NRF_TIMER_BIT_WIDTH_32);
-    NRF_TIMER2->PRESCALER = 4; /* 16 MHz / 16 = 1 MHz. */
+    NRF_TIMER2->PRESCALER = 0; /* 16 MHz / 1: one tick = 62.5 ns. */
     nrf_gpio_pin_clear(CHARGE_PIN);
     nrf_gpio_pin_clear(DISCHARGE_PIN);
     nrf_gpio_cfg_output(CHARGE_PIN);
@@ -89,7 +91,7 @@ static int capture_init(void)
     return 0;
 }
 
-int64_t moisture_capture_us(void)
+int64_t moisture_capture_ticks(void)
 {
     int err = capture_init();
     if (err != 0) {
@@ -123,7 +125,7 @@ int64_t moisture_capture_us(void)
         goto failed;
     }
     nrf_timer_task_trigger(NRF_TIMER2, NRF_TIMER_TASK_CLEAR);
-    nrf_timer_cc_set(NRF_TIMER2, NRF_TIMER_CC_CHANNEL0, START_US);
+    nrf_timer_cc_set(NRF_TIMER2, NRF_TIMER_CC_CHANNEL0, START_TICKS);
     nrf_timer_cc_set(NRF_TIMER2, NRF_TIMER_CC_CHANNEL1, 0);
     nrf_timer_event_clear(NRF_TIMER2, NRF_TIMER_EVENT_COMPARE0);
     nrf_comp_event_clear(NRF_COMP, NRF_COMP_EVENT_UP);
@@ -136,7 +138,7 @@ int64_t moisture_capture_us(void)
     deadline = k_uptime_get() + 20;
     while (!nrf_comp_event_check(NRF_COMP, NRF_COMP_EVENT_UP)) {
         nrf_timer_task_trigger(NRF_TIMER2, NRF_TIMER_TASK_CAPTURE2);
-        if (nrf_timer_cc_get(NRF_TIMER2, NRF_TIMER_CC_CHANNEL2) > TIMEOUT_US + START_US ||
+        if (nrf_timer_cc_get(NRF_TIMER2, NRF_TIMER_CC_CHANNEL2) > TIMEOUT_TICKS + START_TICKS ||
             k_uptime_get() >= deadline) {
             printk("Sensor did not reach VDD/2 within %u us\n", TIMEOUT_US);
             goto failed;
@@ -151,8 +153,8 @@ int64_t moisture_capture_us(void)
     nrf_gpiote_task_disable(NRF_GPIOTE, charge_channel);
     nrf_gpio_pin_clear(CHARGE_PIN);
     nrf_comp_task_trigger(NRF_COMP, NRF_COMP_TASK_STOP);
-    return captured >= START_US && captured - START_US <= TIMEOUT_US ?
-           (int64_t)(captured - START_US) : -1;
+    return captured >= START_TICKS && captured - START_TICKS <= TIMEOUT_TICKS ?
+           (int64_t)(captured - START_TICKS) : -1;
 
 failed:
     nrfx_gppi_conn_disable(start_link);
@@ -163,4 +165,10 @@ failed:
     nrf_gpio_pin_clear(DISCHARGE_PIN);
     nrf_comp_task_trigger(NRF_COMP, NRF_COMP_TASK_STOP);
     return -1;
+}
+
+int64_t moisture_capture_us(void)
+{
+    int64_t ticks = moisture_capture_ticks();
+    return ticks < 0 ? -1 : ticks / MOISTURE_TICKS_PER_US;
 }

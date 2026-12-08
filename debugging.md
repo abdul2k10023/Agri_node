@@ -1608,3 +1608,15 @@ capture behavior; keep the existing PPI/GPIOTE synchronization, comparator
 threshold and discharge unchanged for a controlled comparison. Hardware and
 comparator delays still limit total measurement accuracy. Proposal only:
 current firmware remains at 1 MHz; no build or flash performed.
+
+
+## 54. Match 16 MHz capture on sensor_debug (2026-12-08)
+
+Synced moisture_capture.c/h from nrf_moisture_node: TIMER2 16 MHz, 62.5 ns
+raw ticks, start/timeout scaled to ticks, unchanged 10 ms discharge and VDD/2
+threshold. Debug main prints exact fractional elapsed_us from ticks, retaining
+-1 on failure. Serial logger parses Decimal values and preserves their digits
+in CSV. Existing integer readings remain readable. SOIL -> DRY -> WATER,
+60 s recording and 10 s changeover schedule are unchanged. No network code
+ported to debug. The whole-us compatibility helper remains available but is
+not used for raw serial reporting. No build or flash by agent.

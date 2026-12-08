@@ -55,7 +55,7 @@ int main(void)
                        CONFIG_BOARD_TARGET);
                 printk("SENSE=P0.02/AIN0 CHARGE=P0.20 DISCHARGE=P0.24\n");
                 printk("Continuous unfiltered raw readings; -1=failed sample\n");
-                printk("COMP VDD/2; TIMER2 1 MHz; discharge 10 ms\n");
+                printk("COMP VDD/2; TIMER2 16 MHz (0.0625 us); discharge 10 ms\n");
                 printk("SOIL -> DRY -> WATER; record 60 s each; change medium 10 s\n");
             }
         }
@@ -83,10 +83,18 @@ int main(void)
             k_msleep(1000);
             continue;
         }
-        int64_t elapsed_us = moisture_capture_us();
+        int64_t ticks = moisture_capture_ticks();
+        char elapsed_us[24];
+        if (ticks < 0) {
+            snprintk(elapsed_us, sizeof(elapsed_us), "-1");
+        } else {
+            snprintk(elapsed_us, sizeof(elapsed_us), "%" PRId64 ".%04" PRId64,
+                     ticks / MOISTURE_TICKS_PER_US,
+                     (ticks % MOISTURE_TICKS_PER_US) * (10000 / MOISTURE_TICKS_PER_US));
+        }
         ++sample;
         if (terminal_open) {
-            printk("uptime=%" PRId64 " ms sample=%" PRIu32 " elapsed_us=%" PRId64 " medium=%s\n",
+            printk("uptime=%" PRId64 " ms sample=%" PRIu32 " elapsed_us=%s medium=%s\n",
                    k_uptime_get(), sample, elapsed_us, media[medium]);
         }
         terminal_was_open = terminal_open;

@@ -1,7 +1,8 @@
 # Linux moisture firmware scripts
 
 Run from the Agri_node checkout on the `sensor_debug` branch. The current image
-prints raw comparator charge times with 10 ms discharge. It cycles SOIL, DRY,
+prints raw comparator charge times at 16 MHz (0.0625 us resolution) with
+10 ms discharge. It cycles SOIL, DRY,
 WATER, recording sixty seconds per medium with ten-second changeovers.
 SENSE is P0.02/AIN0; see the main README for wiring and serial CSV logging.
 It does not use OpenThread or radio communication.

@@ -7,7 +7,7 @@ handshake is needed.
 
 Move the SENSE wire from P0.22 to **P0.02 / AIN0** before testing this image.
 Charge P0.20 and discharge P0.24 stay unchanged. COMP detects VDD/2; PPI
-captures TIMER2 at 1 MHz. A timer compare event starts charging through GPIOTE,
+captures TIMER2 at 16 MHz. A timer compare event starts charging through GPIOTE,
 so software polling does not define the measured interval. The first crossing
 captures and stops the timer. Existing percentage endpoints and the 40 us
 filter margin are retained for comparison, but need reevaluation with this
@@ -18,7 +18,7 @@ new measurement method. This is debug firmware only.
 ### Record serial data
 
 Close the normal monitor first. The logger displays incoming output and saves
-a timestamped full `.log` plus a `.csv` with
+a timestamped full `.log` plus a `.csv` preserving fractional microseconds with
 `received_at,uptime_ms,sample,elapsed_us,medium`. Failed readings remain `-1`.
 It asserts USB DTR and flushes each reading. Press Ctrl+C to stop.
 
@@ -52,7 +52,8 @@ raw recording. No measurements run during changeovers. Each reading includes
 `medium=SOIL`, `medium=DRY` or `medium=WATER`, also saved in CSV. These are
 operator prompts, not automatic detection of the actual medium. An initial
 ten-second changeover allows preparation for SOIL. Timing starts at boot.
-The printed microseconds measure charging only. No average, IQR filter or
+The printed microseconds measure charging only, in exact 0.0625 us steps
+(e.g. 129 ticks is 8.0625 us). CSV retains this precision. No average, IQR filter or
 percentage is applied in this raw stream; those helper functions remain
 available in `moisture.c`. The LED toggles every 16 readings. The older batch
 calculation and output descriptions below are retained as reference only.
