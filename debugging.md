@@ -1715,3 +1715,29 @@ by itself establish reduced ionic effects: probe voltage waveform, excitation
 duration/duty cycle and time between samples also need consideration. Record
 wet/dry/recovery drift under matched conditions. Resistor change is proposed,
 not confirmed installed; no firmware or calibration changes made.
+
+
+## 59. Apply 16 MHz timer on network branch (2026-12-08)
+
+At user request, nrf_moisture_node TIMER2 prescaler changes 4 -> 0 (16 MHz,
+62.5 ns ticks). Scale the 10 us charging-start compare to 160 ticks and the
+10000 us timeout to 160000 ticks; subtract the start offset in ticks. Preserve
+raw ticks in moisture_samples and transmit ten exact decimal microsecond values
+in the existing us= field (tick/16, e.g. 129 ticks = 8.0625 us). Integer-only
+helpers remain for compatibility but do not determine transmitted values.
+No float printf or whole-us truncation in the send path. Failed samples stay -1.
+Threshold VDD/2, pins, 10 ms discharge, ten-sample batches and 30 s reporting
+are unchanged; sensor_debug remains at its existing 1 MHz configuration.
+
+The Pi collector validates decimal values on the 1/16 us grid, logs the original
+payload unchanged and accepts earlier whole-us raw values too. Tests cover
+fractional tick values, range, malformed fractions and failure sentinels. Timer
+resolution is not comparator/circuit accuracy; the higher clock alone does not
+eliminate analog drift or interference. Existing Pi captures are preserved;
+no log reset requested for this change. No firmware build or flash by agent.
+
+Collector deployment verified: commit 851ea8c pushed/pulled on Pi; 22 protocol
+tests passed locally and on Pi, and sensor-collector.service restarted active.
+All tick-to-decimal conversions from 0..160000 ticks were checked for exactness;
+worst intended DATA length is 202 bytes within the 256-byte firmware buffer.
+No end-to-end fractional readings verified before the matching sensor flash.

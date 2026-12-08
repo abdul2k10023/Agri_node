@@ -1,5 +1,6 @@
 #include "thread_comm.h"
 #include "moisture.h"
+#include "moisture_capture.h"
 
 #include <errno.h>
 #include <inttypes.h>
@@ -280,15 +281,28 @@ void thread_comm_poll(bool terminal_open)
             continue;
         }
         int length = snprintk(pending_payload, sizeof(pending_payload),
-            "DATA version=2 node=%s session=%" PRIu32 " seq=%" PRIu32
-            " status=%d us=%" PRId64 ",%" PRId64 ",%" PRId64 ",%" PRId64 ",%" PRId64
-            ",%" PRId64 ",%" PRId64 ",%" PRId64 ",%" PRId64 ",%" PRId64,
-            node_id, session_id, ++sequence, result.error,
-            result.samples.elapsed_us[0], result.samples.elapsed_us[1],
-            result.samples.elapsed_us[2], result.samples.elapsed_us[3],
-            result.samples.elapsed_us[4], result.samples.elapsed_us[5],
-            result.samples.elapsed_us[6], result.samples.elapsed_us[7],
-            result.samples.elapsed_us[8], result.samples.elapsed_us[9]);
+            "DATA version=2 node=%s session=%" PRIu32 " seq=%" PRIu32 " status=%d us=",
+            node_id, session_id, ++sequence, result.error);
+        for (int i = 0; i < MOISTURE_SAMPLE_COUNT && length >= 0 &&
+             (size_t)length < sizeof(pending_payload); ++i) {
+            int64_t ticks = result.samples.elapsed_ticks[i];
+            size_t remaining = sizeof(pending_payload) - (size_t)length;
+            int written;
+            if (ticks < 0) {
+                written = snprintk(pending_payload + length, remaining, "%s-1", i ? "," : "");
+            } else {
+                /* 1/16 us = 0.0625 us, represented exactly without float printf. */
+                written = snprintk(pending_payload + length, remaining,
+                    "%s%" PRId64 ".%04" PRId64, i ? "," : "",
+                    ticks / MOISTURE_TICKS_PER_US,
+                    (ticks % MOISTURE_TICKS_PER_US) * (10000 / MOISTURE_TICKS_PER_US));
+            }
+            if (written < 0) {
+                length = -1;
+                break;
+            }
+            length += written;
+        }
         if (length < 0 || (size_t)length >= sizeof(pending_payload)) {
             pending = false;
             continue;

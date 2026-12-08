@@ -16,6 +16,8 @@
 struct moisture_samples {
     /* Raw charge times in microseconds; -1 marks a failed measurement. */
     int64_t elapsed_us[MOISTURE_SAMPLE_COUNT];
+    /* Raw 16 MHz ticks for transmission without whole-us truncation. */
+    int64_t elapsed_ticks[MOISTURE_SAMPLE_COUNT];
 };
 
 struct moisture_summary {

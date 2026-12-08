@@ -236,7 +236,7 @@ sequenceDiagram
 All packets are ASCII UDP datagrams without a terminating NUL or newline.
 Fields must be in the exact order shown, with one space between fields.
 Session, request and sequence fields are unsigned 32-bit integers. `status`,
-the ten comma-separated `us` values are signed integers (-1 marks failure). The sensor owns the reporting
+the ten comma-separated `us` values use exact 0.0625 us increments (-1 marks failure). The sensor owns the reporting
 interval through `SAMPLE_INTERVAL_MS` in `firmware/src/thread_comm.c`, currently
 30000 ms (30 seconds). OPEN carries no interval; OPEN_ACK announces the
 sensor's interval. To select a different interval, change this sensor constant
@@ -280,7 +280,7 @@ only version 2 advertisements/control packets. Its behavior is:
    OPEN; an identical OPEN in an existing session does not reset its schedule.
 
 Keep DATA version 2 validation, duplicate handling, DATA_ACK, logs and systemd
-startup. The matching collector accepts exactly ten raw `us` values in 0..10000
+startup. The matching collector accepts exactly ten raw `us` values in 0..10000 with 0.0625 us resolution
 or -1 for a failed measurement. Status zero requires all ten values valid.
 This prototype keeps version 2 but changes DATA from averages to raw values;
 update the collector together with the firmware. Older advertisements
@@ -296,8 +296,10 @@ them. Flash the matching version 2 sensor firmware before expecting discovery.
 SENSE moves from P0.22 to **P0.02/AIN0**. CHARGE stays P0.20 and DISCHARGE
 stays P0.24. Each sample holds the discharge MOSFET on for 10 ms, releases it
 for 10 us, and measures charging to COMP's VDD/2 threshold using TIMER2 at
-1 MHz. PPI/GPIOTE starts charging at a defined timer compare and captures/stops
-the timer at the threshold crossing. Timeout is 10000 us. The same capture
+16 MHz. PPI/GPIOTE starts charging at a defined timer compare and captures/stops
+the timer at the threshold crossing. Timeout is 10000 us. The 16 MHz timer preserves raw ticks; network values
+are formatted as exact decimal microseconds, e.g. 8.0625, without floating-point
+printf. Old integer-microsecond helper values are not used for transmission. The same capture
 backend is used on sensor_debug; medium prompts and timed medium phases are
 exclusive to debug and are not ported here. The tested charging resistor is
 300 kohm. Calibration endpoints from the older circuit do not apply.

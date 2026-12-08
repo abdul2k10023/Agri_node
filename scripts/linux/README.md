@@ -26,7 +26,7 @@ The UF2 image is at `build/linux/moisture/zephyr/zephyr.uf2`. Use
 directory.
 
 
-Current network measurement: SENSE P0.02/AIN0, COMP VDD/2, TIMER2 at 1 MHz,
+Current network measurement: SENSE P0.02/AIN0, COMP VDD/2, TIMER2 at 16 MHz,
 10 ms discharge. Sends ten raw charge times every 30 seconds; medium labels
 and changeovers exist only on sensor_debug. Build/flash the matching firmware
 before expecting DATA in the updated Pi collector.

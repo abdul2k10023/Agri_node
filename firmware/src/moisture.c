@@ -98,11 +98,6 @@ int moisture_percent(int64_t elapsed_us)
 }
 
 
-static int64_t measure_sensor_us(void)
-{
-    return moisture_capture_us();
-}
-
 int ping_moisture_sensor(struct moisture_samples *samples)
 {
     int result = 0;
@@ -115,6 +110,7 @@ int ping_moisture_sensor(struct moisture_samples *samples)
     for (int i = 0; i < MOISTURE_SAMPLE_COUNT; ++i)
     {
         samples->elapsed_us[i] = -1;
+        samples->elapsed_ticks[i] = -1;
     }
 
     if (!device_is_ready(gpio_port))
@@ -132,7 +128,9 @@ int ping_moisture_sensor(struct moisture_samples *samples)
 
     for (int i = 0; i < MOISTURE_SAMPLE_COUNT; ++i)
     {
-        samples->elapsed_us[i] = measure_sensor_us();
+        samples->elapsed_ticks[i] = moisture_capture_ticks();
+        samples->elapsed_us[i] = samples->elapsed_ticks[i] < 0 ? -1 :
+                                samples->elapsed_ticks[i] / MOISTURE_TICKS_PER_US;
 
         if (samples->elapsed_us[i] < 0)
         {
