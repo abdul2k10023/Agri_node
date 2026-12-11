@@ -4,7 +4,7 @@ Zephyr starter firmware for a Pro Micro / SuperMini nRF52840 clone with an
 existing UF2 bootloader. It blinks the onboard LED, prints status over USB, and
 joins an OpenThread network as an always-awake child. A Raspberry Pi application
 discovers the sensor and opens a session to receive ten raw charging times
-every 30 seconds. No medium labels, averaging or percentage is sent. The Pi needs OTBR and separate RCP radio firmware. BLE is not enabled.
+every 20 minutes. No medium labels, averaging or percentage is sent. The Pi needs OTBR and separate RCP radio firmware. BLE is not enabled.
 
 ## How the tools fit together
 
@@ -225,7 +225,7 @@ sequenceDiagram
     Note over S,C: Unicast IPv6 UDP via wpan0 and the Thread radio
     C->>S: OPEN version 2 (request ID)
     S-->>C: OPEN_ACK version 2 (session ID and sensor's interval)
-    loop First batch after OPEN, then every 30 seconds
+    loop First batch after OPEN, then every 20 minutes
         S->>C: DATA version 2 (sequence, status, average time, percentage)
         C-->>S: DATA_ACK (session ID and sequence)
     end
@@ -238,7 +238,7 @@ Fields must be in the exact order shown, with one space between fields.
 Session, request and sequence fields are unsigned 32-bit integers. `status`,
 the ten comma-separated `us` values use exact 0.0625 us increments (-1 marks failure). The sensor owns the reporting
 interval through `SAMPLE_INTERVAL_MS` in `firmware/src/thread_comm.c`, currently
-30000 ms (30 seconds). OPEN carries no interval; OPEN_ACK announces the
+1200000 ms (20 minutes). OPEN carries no interval; OPEN_ACK announces the
 sensor's interval. To select a different interval, change this sensor constant
 and rebuild/flash. A compatible collector learns the interval for each
 sensor without a matching hardcoded setting. DATA also uses version 2.
@@ -247,7 +247,7 @@ The Pi binds one UDP socket and retains that same source address/port:
 
 ```text
 Pi -> sensor: OPEN version=2 request=42
-sensor -> Pi: OPEN_ACK version=2 request=42 session=123 interval_ms=30000 node=0123456789abcdef
+sensor -> Pi: OPEN_ACK version=2 request=42 session=123 interval_ms=1200000 node=0123456789abcdef
 sensor -> Pi: DATA version=2 node=0123456789abcdef session=123 seq=1 status=0 us=62,63,61,62,63,62,61,62,63,62
 Pi -> sensor: DATA_ACK session=123 seq=1
 ```
@@ -268,11 +268,11 @@ only version 2 advertisements/control packets. Its behavior is:
 1. Accept SRP TXT `version=2` when resolving this firmware's service.
 2. Send `OPEN version=2 request=NUMBER`, without `interval_ms`.
 3. Parse `OPEN_ACK version=2`, capture its `interval_ms`, validate a supported
-   positive interval (for example 1000..600000 ms), and store it per sensor
+   positive interval (for example 1000..1200000 ms), and store it per sensor
    session after validating the peer, node, request and session ID.
 4. Replace the fixed eleven-minute missing-DATA timeout with the announced
    interval plus 120000 ms (two minutes). Five-minute reporting then gets a
-   seven-minute timeout; 30-second reporting gets a 150-second timeout. Measure the
+   seven-minute timeout; 20-minute reporting gets a 22-minute timeout. Measure the
    deadline from the last accepted DATA, with OPEN_ACK as the initial baseline;
    repeated ACKs must not keep extending a deadline when DATA is missing.
 5. On timeout, retry the same OPEN every five seconds until acknowledged. A
@@ -310,7 +310,7 @@ A failed reading is -1; other samples are still attempted and transmitted,
 with a negative batch status. Old filter/percentage helpers remain available
 but are not used in the network acquisition/send path.
 
-At 30-second reporting, one node sends 2880 packets / 28800 raw values per day.
+At 20-minute reporting, one node sends 72 packets / 720 raw values per day.
 The collector retains bounded per-node session state, not measurement history.
 Its log rotates at 5 MiB with three backups (about 20 MiB maximum for that file
 set); manually archived captures are additional disk usage. Faster reporting
@@ -336,9 +336,9 @@ Authenticated application transport and production commissioning are future work
 
 A dedicated Zephyr thread waits for measurement requests. The first batch is
 requested immediately after a valid OPEN. Subsequent batches are scheduled at
-30-second uptime deadlines, with about one-second polling granularity. Each
+20-minute uptime deadlines, with about one-second polling granularity. Each
 batch contains ten consecutive measurements, using a 10 ms
-discharge and 10 microsecond release delay for each sample. No extra 30-second
+discharge and 10 microsecond release delay for each sample. No extra 20-minute
 wait is inserted between the ten samples. Filtering and conversion run in the
 sensor worker before results are queued for communication.
 
@@ -375,5 +375,13 @@ protocol verification.
 
 No build or radio/Pi integration test has been performed for this change. Build
 using the existing user-run workflow, then verify attachment, discovery,
-OPEN/OPEN_ACK, the first batch, acknowledgements, 30-second timing, retries and
+OPEN/OPEN_ACK, the first batch, acknowledgements, 20-minute timing, retries and
 recovery after restarting either side.
+
+
+For the 20-minute drift experiment, the sensor session timeout is the reporting
+interval plus five minutes (25 minutes). The matching Pi collector accepts
+intervals through twenty minutes and recovers after 22 minutes without new
+DATA. Update the Pi collector before flashing this interval change. Compare
+drift per elapsed hour as well as per batch; keep medium, supply, resistor and
+probe position unchanged. Ten readings in each batch remain closely spaced.

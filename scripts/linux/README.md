@@ -27,7 +27,7 @@ directory.
 
 
 Current network measurement: SENSE P0.02/AIN0, COMP VDD/2, TIMER2 at 16 MHz,
-10 ms discharge. Sends ten raw charge times every 30 seconds; medium labels
+10 ms discharge. Sends ten raw charge times every 20 minutes; medium labels
 and changeovers exist only on sensor_debug. Build/flash the matching firmware
 before expecting DATA in the updated Pi collector.
 

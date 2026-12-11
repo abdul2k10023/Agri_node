@@ -20,8 +20,8 @@
 #define PAYLOAD_SIZE 256
 BUILD_ASSERT(MOISTURE_SAMPLE_COUNT == 10, "Raw DATA format requires ten samples");
 /* Sensor-owned interval, announced to the collector in OPEN_ACK. */
-#define SAMPLE_INTERVAL_MS 30000U
-#define SESSION_TIMEOUT_MS 900000
+#define SAMPLE_INTERVAL_MS 1200000U
+#define SESSION_TIMEOUT_MS (SAMPLE_INTERVAL_MS + 300000U)
 #define RETRY_MS 5000
 #define MAX_ATTEMPTS 3
 

@@ -1741,3 +1741,28 @@ tests passed locally and on Pi, and sensor-collector.service restarted active.
 All tick-to-decimal conversions from 0..160000 ticks were checked for exactness;
 worst intended DATA length is 202 bytes within the 256-byte firmware buffer.
 No end-to-end fractional readings verified before the matching sensor flash.
+
+
+## 60. Twenty-minute sampling interval for drift comparison (2026-12-11)
+
+At user request, nrf_moisture_node SAMPLE_INTERVAL_MS changes from 30000 to
+1200000 ms. Compare whether gradual charging-time increase depends on elapsed
+time or measurement/excitation count. First batch still follows OPEN; later
+batches follow twenty-minute start-to-start deadlines. Ten closely spaced raw
+readings per batch, 16 MHz timing, VDD/2 threshold, pins and 10 ms discharge
+remain unchanged. Medium sequencing remains debug-only.
+
+The previous fixed 15-minute sensor session timeout would expire before the
+next batch, so it now tracks interval + five minutes (25 minutes). Pi maximum
+accepted interval increases from ten to twenty minutes; undiscovered-session
+retention also covers maximum interval + recovery grace. Its missing-DATA
+recovery becomes 22 minutes after the latest new DATA. Tests cover interval
+acceptance, the recovery deadline and discovery-gap retention. At this rate
+one node produces 72 batches / 720 raw values per day; no unbounded reading
+history is stored in RAM. Compare drift per hour and per batch under matched
+physical conditions. No firmware build/flash or log reset performed by agent.
+
+Collector cbed0ea deployed successfully to Pi and service restarted active.
+All 24 protocol tests passed locally and on Pi. The earlier latest soil-log
+download was retried successfully as artifacts/soil-data-2026-12-11.log;
+current Pi log was preserved. Sensor still requires user build and flash.
