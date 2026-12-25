@@ -2,7 +2,7 @@
 
 This is a standalone Zephyr Radio Co-Processor application. Flash it onto the
 Pro Micro connected to the Pi. The RCP project contains no remote sensor firmware
-or receiver application. The separate [Pi collector](../pi_collector/README.md)
+or receiver application. The separate [Pi collector](https://github.com/abdul2k10023/pi_sensor_collector)
 provides the host application without adding sensor code to the RCP build.
 
 ```text

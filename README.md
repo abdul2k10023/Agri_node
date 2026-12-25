@@ -7,8 +7,9 @@ Ubuntu setup/build scripts and a pinned Zephyr dependency manifest.
 The application lives in [`radio_rcp/`](radio_rcp/README.md). It provides binary
 Spinel communication over USB CDC ACM or 115200-baud hardware UART, with console/logging disabled. It does
 not contain remote moisture-sensor firmware or the nRF sender/receiver experiment.
-OTBR runs separately on the Pi. The separate [Pi collector](pi_collector/README.md)
-discovers SRP-advertised sensors and receives their raw readings.
+OTBR runs separately on the Pi. Sensor data collection is maintained in the
+standalone [pi_sensor_collector repository](https://github.com/abdul2k10023/pi_sensor_collector);
+no collector application is included in this RCP branch.
 
 ## Windows
 
