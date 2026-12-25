@@ -1766,3 +1766,20 @@ Collector cbed0ea deployed successfully to Pi and service restarted active.
 All 24 protocol tests passed locally and on Pi. The earlier latest soil-log
 download was retried successfully as artifacts/soil-data-2026-12-11.log;
 current Pi log was preserved. Sensor still requires user build and flash.
+
+## 61. Replacement RCP initially has no active dataset (2026-12-25)
+
+After replacing the Pro Micro RCP and flashing current radio_rcp firmware,
+collector discovery failed. Read-only checks found collector active, but OTBR
+Thread disabled, interface down, SRP disabled, no children and dataset active
+returning NotFound. Spinel CLI access worked. The replacement radio EUI64 is
+f4ce36f84da17277; /var/lib/otbr/thread contains distinct saved-state files for
+that identity and the former f4ce36f0fa38fa83. Thus persistent OTBR storage
+exists, but the replacement radio did not initially have the prior dataset.
+
+Ran the existing configure_lab_network.py on Pi to restore the matching
+MoistNodeDemo dataset and enable Thread/SRP, preserving its previous-state
+backup under /var/backups/pi-sensor-network-0eso006d. Verified OTBR leader and
+SRP running. No sensor child or service was registered at the final check;
+sensor restart/status is needed after network restoration to continue diagnosis.
+No firmware changes, build, flash or collector log reset performed.
