@@ -118,8 +118,15 @@ in the network path; failed samples stayed -1.
 
 Recorded nearly constant water timing versus gradual soil drift. Proposed FR4/
 solder-mask absorption and slower soil ionic redistribution as hypotheses,
-not confirmed mechanisms. Proposed coating and 30-50 kohm tests; neither was
-recorded as completed. Controlled wet/dry/recovery comparison remained needed.
+not confirmed mechanisms. The user's specific hypothesis is that more frequent
+charging drives ion migration and progressive accumulation at the outer solder-mask
+surface. This might change interfacial polarization and increase effective measured
+capacitance over time, causing longer charging times. The solder mask already acts
+as a dielectric between copper and the surrounding medium; ion accumulation does
+not create that dielectric. Actual deposition, its reversibility and dependence on
+charging frequency have not been established. The later 20-minute interval trial
+was intended to test excitation-rate dependence. Proposed coating and 30-50 kohm
+tests were not recorded as completed; controlled wet/dry/recovery tests remain needed.
 
 ## 19. Short readings needed finer timing - December 8
 

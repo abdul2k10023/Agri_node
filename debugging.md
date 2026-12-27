@@ -1704,6 +1704,15 @@ concerns redistribution outside the solder mask, not demonstrated direct ion
 contact with copper. Stable water timing alone does not distinguish this
 hypothesis from PCB/coating absorption, soil contact or temperature effects.
 
+User clarification (2026-12-27): the proposed charging-frequency mechanism is
+progressive ion transfer and accumulation/deposition at the outer solder-mask
+surface under repeated charging, potentially increasing effective measured
+capacitance and charging time. The solder mask is already a dielectric; the
+proposed change would be in its surrounding/interfacial electrical response,
+not formation of the dielectric itself. Deposition, reversibility and dependence
+on excitation rate remain unconfirmed. The longer sampling-interval experiment
+is intended to help distinguish excitation-count effects from elapsed-time drift.
+
 Proposed next hardware experiment: reduce the charging resistor from 300 kohm
 to 30..50 kohm, retaining the comparator threshold and other settings for a
 controlled comparison. For an ideal RC with unchanged capacitance/threshold,
