@@ -1,115 +1,151 @@
-# Moisture sensor debugging — compact reference
+# Compact debugging timeline
 
-Updated 2026-12-27. Summary of [debugging.md](debugging.md); the detailed history
-remains the source for captures, test conditions and historical configurations.
-Current settings below were checked against `nrf_moisture_node` source.
+Condensed issue -> troubleshooting -> outcome sequence from [debugging.md](debugging.md).
+Settings below describe each trial at that point. Full traces remain in the original.
 
-## Current measurement and reporting
+## 1. UART communication failed - November 29
 
-| Item | Setting |
-| --- | --- |
-| Sensor | Pro Micro nRF52840; separate insulated PCB probe on ~7 cm wires |
-| Charging resistor | Last reported installed: 300 kΩ; originally 1 MΩ |
-| Pins | SENSE P0.02/AIN0; CHARGE P0.20; DISCHARGE P0.24 |
-| Threshold/timing | COMP at VDD/2; TIMER2 16 MHz, 0.0625 µs ticks |
-| Sequence | 10 ms NMOS discharge, 10 µs release, charge with 10,000 µs timeout |
-| Hardware capture | PPI/GPIOTE starts charging; COMP crossing captures/stops timer |
-| Network batch | Ten raw values, no IQR filtering, average, percentage or medium labels |
-| Reporting | First batch after OPEN, then every 20 minutes; sensor session timeout 25 minutes |
-| Pi recovery | Reported interval + two minutes; currently 22 minutes |
+Checked crossed TX/RX and common ground. Corrected wiring; Spinel replies
+confirmed Pi-to-RCP communication.
 
-Between measurements, DISCHARGE is LOW (NMOS off) and CHARGE is LOW; the probe
-can discharge through the charging resistor but is not actively grounded by
-the MOSFET. The 10 ms hold is currently a literal `k_msleep(10)` in
-`firmware/src/moisture_capture.c`.
+## 2. OTBR rejected the RCP; TX-timing fix broke linking - November 29
 
-Raw ticks are sent as exact decimal microseconds, e.g. 129 ticks → `8.0625`.
-`-1` marks a failed sample. The Pi records all ten values in acquisition order.
-The separate `sensor_debug` branch also supports 16 MHz capture and serial CSV;
-its test repeats SOIL → DRY → WATER, 60 s recording with 10 s changeovers.
+Enabled Thread 1.4 and transmit security. Hardware delayed TX then failed with
+`nrf_802154_transmit_raw_at` undefined. Disabled NET_PKT_TXTIME and used software
+TX timing; OTBR accepted the radio. Later inspection confirmed Zephyr already
+enables software timing for this Thread version, making the explicit override
+redundant in that configuration.
 
-## Confirmed problems and fixes
+## 3. Collector could not discover the production sensor - November 29
 
-- **SRP stuck at ToAdd:** the sensor joined Thread and could be pinged, but
-  crypto allocation failed while preparing registration. OpenThread free
-  buffers did not measure the separate crypto heap. Current fix:
-  `CONFIG_MBEDTLS_HEAP_SIZE=16384`; temporary diagnostics were removed.
-- **SENSE stuck near ground:** removing the discharge MOSFET released the node;
-  replacing it restored charging and reduced noise. This implicates that branch
-  or its connections, but does not prove transistor damage or leakage. The
-  earlier claim that the schematic reversed source/drain was withdrawn.
-- **Old timing quantization:** the RTC gave ~30.5 µs steps; a disconnected probe
-  reading of 30 µs was not a measured fixed overhead to subtract. COMP/PPI/timer
-  capture replaced GPIO polling. Timer resolution does not equal total accuracy.
-- **Optional HAL API build error:** guard `nrf_comp_isource_set()` with
-  `NRF_COMP_HAS_ISOURCE`. The slow GPIO multimeter test was subsequently removed.
-- **RCP TX timing:** hardware delayed TX selected by `CONFIG_NET_PKT_TXTIME=y`
-  caused an undefined `nrf_802154_transmit_raw_at` reference. Keep it disabled;
-  use OpenThread software TX timing. Current Zephyr enables software timing
-  for Thread ≥1.2; the RCP selects Thread 1.4, so the former explicit override
-  is redundant in that configuration.
+Compared protocols: collector expected multicast DISCOVER; sensor used SRP and
+waited for OPEN. Added DNS-SD discovery and unicast sessions. Subsequently
+standardized on protocol v2.
 
-## Noise, stability and remaining drift
+## 4. Sensor joined but SRP stayed ToAdd - November 29-December 1
 
-- Fixed capacitors were stable: the 100 nF trial had ~0.11% peak-to-peak variation
-  in filtered batch averages; a small reference remained at 213 µs at the old
-  RTC resolution. Stability depends on those particular test conditions.
-- Soil showed coordinated high/low movement across many samples. IQR filtering
-  cannot reliably reject a disturbance shifting most of a batch. Longer
-  discharge helped some trials but did not establish a general cure.
-- A six-phase CSV contained 32,573 successful readings. Settled soil CVs were
-  1.31% and 1.79%, but the two soil means differed substantially (~62 versus
-  ~19 µs). Within-window stability does not establish placement repeatability.
-  The claimed 84–87% improvement needs a consistently defined baseline.
-- Dry readings were mostly 8 µs; water endpoint means differed by ~1.53%.
-  These results predate 16 MHz capture. Actual-timestamp analysis found a
-  50 Hz-associated component in both water tests; mains coupling was not proven.
-- The user reports noise disappeared with Li-ion battery power, while gradual
-  charging-time increase persisted in soil. Water timing was later reported
-  nearly constant. Quantify drift with matched windows and power conditions.
+Verified child attachment, IPv6 ping and SRP server selection. Temporary
+tracing found insufficient crypto memory despite free OpenThread buffers.
+An 8 KiB heap trial restored registration; recurrence in shared firmware was
+resolved with a 16 KiB mbedTLS heap. Removed temporary diagnostics.
 
-Leading unconfirmed explanations are FR4/solder-mask moisture absorption,
-surface wetting/contact/temperature changes, and slower ionic redistribution
-or polarization in soil. Stable water measurements alone do not identify the
-mechanism. The 20-minute interval experiment compares drift per elapsed hour
-against drift per batch/excitation count; keep other conditions fixed.
+## 5. Soil readings oscillated; IQR missed the swings - December 2
 
-Proposed, not confirmed installed: 30–50 kΩ charging resistance and a protective
-coating. Changing resistance or coating changes the response and requires new
-calibration. Old dry/wet endpoints and display percentages are not validated
-soil-water-content measurements. A VDD/2 threshold measures the capacitance
-through its charging curve; it does not use only half the probe capacitance.
+Compared raw batches, filtered averages and water results. Tried 100 ms
+discharge: some traces improved, but soil oscillation returned. A disturbance
+shifting most samples together could pass IQR; longer discharge was not a proven cure.
 
-## Pi/OTBR recovery and logs
+## 6. Check probe versus measurement electronics - December 4
 
-- Pi Zero 2 W: `abdul@192.168.178.30`; Docker container `otbr`; Thread `wpan0`,
-  discovery uplink `wlan0`; sensor service `_moisture._udp`, UDP 4242.
-- Collector repository: `~/pi_sensor_collector`; active log:
-  `~/sensor_collector.log`. Protocol v2 uses SRP discovery, OPEN/OPEN_ACK,
-  DATA/DATA_ACK and per-node/session/sequence duplicate handling. Log rotation:
-  5 MiB plus three backups; measurement history is not accumulated in RAM.
-- **Replacement RCP on 2026-12-25:** new EUI64 `f4ce36f84da17277` selected
-  different persisted settings from old `f4ce36f0fa38fa83`. Dataset was absent,
-  Thread/SRP disabled. Restored the existing lab dataset with the project helper;
-  OTBR became leader and SRP ran. A subsequent reboot check retained the new
-  radio's dataset; sensor attachment must be checked separately.
+Substituted fixed capacitors. A 100 nF trial showed ~0.11% peak-to-peak variation
+in filtered means; a small reference stayed at 213 us at old RTC resolution.
+These reference tests were stable under their recorded conditions.
 
-```bash
-sudo systemctl restart sensor-collector
-tail -f ~/sensor_collector.log
-sudo docker exec otbr ot-ctl state
-sudo docker exec otbr ot-ctl child table
-sudo docker exec otbr ot-ctl srp server state
-sudo docker exec otbr ot-ctl srp server service
-```
+## 7. Probe and test capacitors stopped reaching HIGH - December 4
 
-If the active dataset is genuinely missing, the existing **lab-network** helper
-is `sudo python3 ~/pi_sensor_collector/configure_lab_network.py`. It backs up
-the prior state and restores the demonstration network; do not use it to
-overwrite a different intended network.
+Extended timeout, tried other capacitors, introduced a 1 MHz timer diagnostic,
+then rolled timing/firmware back. Failures persisted after rollback, pointing
+toward hardware. The timer change did not establish the cause.
 
-Linux UF2 automount at `/mnt/uf2` is an optional machine preference. Use
-`bash radio_rcp/flash.sh --transport uart --mount /mnt/uf2` for the RCP project,
-or `bash scripts/linux/flash.sh --mount /mnt/uf2` for the sensor project.
-A copy I/O error can accompany bootloader reboot: verify the application USB
-device and intended banner rather than assuming success from disappearance.
+## 8. Locate the stuck-low sensing node - December 4
+
+Added slow GPIO states for a multimeter. Charging resistor input was ~3.3 V;
+output/SENSE stayed near ground even with probe removed. Removing the discharge
+MOSFET released SENSE. An initial schematic pin-reversal claim was withdrawn.
+
+## 9. Replace the discharge MOSFET - December 4
+
+Replacement restored charging/discharging and reduced noise. This implicated
+the discharge branch or connections, without proving transistor damage/leakage.
+No evidence established timer frequency as the cause of damage. Soil
+oscillation still remained.
+
+## 10. Explain the disconnected-probe 30 us result - December 4
+
+Confirmed the probe was absent. The old RTC tick was ~30.5 us; treated this as
+a resolution-limited baseline, not a measured fixed overhead to subtract.
+
+## 11. Replace GPIO threshold polling - December 6
+
+Moved SENSE P0.22 -> P0.02/AIN0. Added COMP VDD/2, PPI/GPIOTE and 1 MHz TIMER2
+capture, initially retaining 100 ms discharge. Changed 1 Mohm charging resistance
+to 300 kohm. Multiple changes prevented attributing improvement to one alone.
+Removed the temporary slow GPIO test.
+
+## 12. Comparator build failed on optional API - December 6
+
+Guarded unavailable `nrf_comp_isource_set` with NRF_COMP_HAS_ISOURCE.
+Threshold and timing settings were unchanged.
+
+## 13. Batch logging hid individual readings - December 6
+
+Enabled immediate raw output and 30 ms discharge; added serial log/CSV capture.
+Raised discharge to 60 ms for comparison. Repeated `above VDD/2 after discharge`
+errors occurred before charging. Requested SENSE/gate voltage checks rather
+than assuming more discharge time would fix them.
+
+## 14. Separate medium changes from measurements - December 6
+
+Selected 10 ms discharge. Added repeating SOIL -> DRY -> WATER phases: 60 s
+recording, 10 s changeover, with labelled serial/CSV values. No samples during
+changeovers. This sequencing remained debug-only.
+
+## 15. Linux UF2 mounting/flashing problems - December 6
+
+Added optional NICENANO automount at /mnt/uf2; user confirmed mounting.
+Corrected flash destination from the old /media path. A copy I/O error coincided
+with reboot into the application; USB/serial checks and the user confirmed
+flashing succeeded. Automount remained an optional PC preference.
+
+## 16. Verify claimed stability gains - December 6
+
+Analysed 32,573 readings across six phases: no failures; final water phase
+truncated. Settled soil CVs were 1.31%/1.79%, but means differed ~62 versus
+~19 us, so placement repeatability was not established. Water endpoint means
+differed ~1.53%. Actual-timestamp analysis found a 50 Hz-associated component;
+the coupling path remained unconfirmed. The claimed 84-87% improvement still
+needed a consistently defined baseline.
+
+## 17. Test the supply and port raw reporting - December 6-7
+
+Power-bank operation reportedly reduced noise; Li-ion battery operation later
+reportedly removed it. Gradual soil drift remained. Recorded battery-powered
+soil data. Ported comparator capture to nrf_moisture_node, sending ten raw
+values every 30 s; updated Pi parsing. No medium labels, average or percentage
+in the network path; failed samples stayed -1.
+
+## 18. Water stays steadier than soil - December 8
+
+Recorded nearly constant water timing versus gradual soil drift. Proposed FR4/
+solder-mask absorption and slower soil ionic redistribution as hypotheses,
+not confirmed mechanisms. Proposed coating and 30-50 kohm tests; neither was
+recorded as completed. Controlled wet/dry/recovery comparison remained needed.
+
+## 19. Short readings needed finer timing - December 8
+
+Raised TIMER2 to 16 MHz on network and debug branches. Scaled start/timeout
+counts and preserved ticks as exact decimal microseconds (0.0625 us steps).
+Updated Pi parsing and serial CSV; tests passed. Higher timer resolution did
+not itself resolve analog drift.
+
+## 20. Compare drift with fewer excitations - December 11-12
+
+Changed reporting 30 s -> 20 min. Extended sensor session expiry to 25 min and
+Pi interval acceptance to 20 min; existing interval-plus-two-minute recovery
+became 22 min. Tests passed and Pi updated. A later mixed log retained old
+30-second packets; latest packet spacing confirmed 20-minute reports. The
+requested `30min` filename was only a label.
+
+## 21. Replacement RCP prevented discovery - December 25-26
+
+Collector ran, but Thread/SRP were disabled and active dataset absent.
+Checked radio identities and host settings files: replacement radio selected
+separate saved state. Restored the existing lab dataset with the project
+helper; OTBR became leader and SRP ran. A subsequent reboot retained the new
+radio's settings; missing sensor attachment required separate rejoin checks.
+
+## Unresolved follow-up
+
+Quantify battery-powered soil drift per hour and per excitation count under
+matched probe placement, temperature, medium and power conditions. The physical
+cause remains unconfirmed; absolute moisture calibration is not validated.
