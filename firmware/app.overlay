@@ -1,3 +1,12 @@
+#include <zephyr/dt-bindings/gpio/gpio.h>
+
+/ {
+    zephyr,user {
+        /* Normally open calibration button between P1.11 and GND. */
+        calibration-button-gpios = <&gpio1 11 (GPIO_PULL_UP | GPIO_ACTIVE_LOW)>;
+    };
+};
+
 /* Application directly owns TIMER2 and COMP for this debug experiment. */
 &timer2 {
     status = "disabled";
