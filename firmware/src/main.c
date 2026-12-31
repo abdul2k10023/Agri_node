@@ -36,6 +36,7 @@ int main(void)
         return err;
     }
 
+    calibration_load_limits();
     int button_error = gpio_is_ready_dt(&calibration_button) ?
         gpio_pin_configure_dt(&calibration_button, GPIO_INPUT) : -ENODEV;
     if (button_error == 0) {

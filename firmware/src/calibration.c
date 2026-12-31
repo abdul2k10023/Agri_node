@@ -16,6 +16,29 @@ static struct k_thread worker;
 /* Mean charge time in 0.0001 us units; -1 is an unset reference. */
 struct references { int32_t dry, wet; };
 #define STORE_KEY "moisture/reference_v1"
+/* OPEN is handled under the OpenThread mutex. Keep flash access outside it. */
+static struct references saved = {-1, -1};
+static struct k_spinlock saved_lock;
+
+static void cache_limits(struct references ref)
+{
+    k_spinlock_key_t key = k_spin_lock(&saved_lock);
+    saved = ref;
+    k_spin_unlock(&saved_lock, key);
+}
+
+bool calibration_get_limits(int32_t *dry, int32_t *wet)
+{
+    k_spinlock_key_t key = k_spin_lock(&saved_lock);
+    struct references ref = saved;
+    k_spin_unlock(&saved_lock, key);
+    if (ref.dry < 0 || ref.dry >= ref.wet || ref.wet > 100000000) {
+        return false;
+    }
+    *dry = ref.dry;
+    *wet = ref.wet;
+    return true;
+}
 
 static int load(struct references *ref)
 {
@@ -30,6 +53,14 @@ static int load(struct references *ref)
         return 0;
     }
     return size == sizeof(*ref) ? 0 : -EIO;
+}
+
+void calibration_load_limits(void)
+{
+    struct references ref;
+    if (load(&ref) == 0) {
+        cache_limits(ref);
+    }
 }
 
 void calibration_report(void)
@@ -72,7 +103,11 @@ static int capture(bool wet)
     if (ref.wet >= 0 && ref.dry >= ref.wet) {
         return -ERANGE;
     }
-    return settings_save_one(STORE_KEY, &ref, sizeof(ref));
+    err = settings_save_one(STORE_KEY, &ref, sizeof(ref));
+    if (err == 0) {
+        cache_limits(ref);
+    }
+    return err;
 }
 
 int calibration_heartbeat(void)

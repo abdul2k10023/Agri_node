@@ -50,4 +50,8 @@ Each gesture samples ten times and saves the mean of valid charge times in
 Zephyr settings. Three fast flashes indicate failure; the last saved pair is
 retained. When both points exist, wet must exceed dry. Open the USB console
 to see both references in units of 0.0001 µs (-1 means unset).
-These references are local to the node pending collector protocol support.
+On the next Thread `OPEN`, the node appends the saved pair to its version 2
+`OPEN_ACK`, for example `dry_1e4_us=13750 wet_1e4_us=14000`. Both values
+use the console units. The fields are omitted unless
+`0 <= dry < wet <= 100000000`. Recalibration during an open session is
+announced at the next handshake.

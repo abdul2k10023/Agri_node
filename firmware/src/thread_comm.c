@@ -1,4 +1,5 @@
 #include "thread_comm.h"
+#include "calibration.h"
 #include "moisture.h"
 #include "moisture_capture.h"
 
@@ -174,7 +175,7 @@ static void handle_message(const struct received_message *received, int64_t now)
     uint32_t ack_sequence;
 
     if (read_number(&cursor, "OPEN version=2 request=", &request) && *cursor == '\0') {
-        char reply[128];
+        char reply[PAYLOAD_SIZE];
 
         /* An active receiver owns the session until expiry. */
         if (active && !same_peer(&received->peer)) {
@@ -194,10 +195,23 @@ static void handle_message(const struct received_message *received, int64_t now)
             active = true;
         }
         last_contact = now;
-        snprintk(reply, sizeof(reply),
+        int length = snprintk(reply, sizeof(reply),
                  "OPEN_ACK version=2 request=%" PRIu32 " session=%" PRIu32
                  " interval_ms=%u node=%s",
                  request_id, session_id, SAMPLE_INTERVAL_MS, node_id);
+        if (length < 0 || (size_t)length >= sizeof(reply)) {
+            return;
+        }
+        int32_t dry, wet;
+        if (calibration_get_limits(&dry, &wet)) {
+            size_t remaining = sizeof(reply) - (size_t)length;
+            int written = snprintk(reply + length, remaining,
+                                   " dry_1e4_us=%" PRId32 " wet_1e4_us=%" PRId32,
+                                   dry, wet);
+            if (written < 0 || (size_t)written >= remaining) {
+                reply[length] = '\0';
+            }
+        }
         (void)send_text(&peer, reply);
         return;
     }
