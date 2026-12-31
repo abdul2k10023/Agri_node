@@ -98,7 +98,7 @@ int moisture_percent(int64_t elapsed_us)
 }
 
 
-int ping_moisture_sensor(struct moisture_samples *samples)
+static int collect_batch(struct moisture_samples *samples)
 {
     int result = 0;
 
@@ -140,4 +140,15 @@ int ping_moisture_sensor(struct moisture_samples *samples)
     }
 
     return result;
+}
+
+/* The radio worker and the calibration button share one capture circuit. */
+static K_MUTEX_DEFINE(batch_lock);
+
+int ping_moisture_sensor(struct moisture_samples *samples)
+{
+    k_mutex_lock(&batch_lock, K_FOREVER);
+    int err = collect_batch(samples);
+    k_mutex_unlock(&batch_lock);
+    return err;
 }

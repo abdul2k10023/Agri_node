@@ -9,6 +9,7 @@
 #include <zephyr/version.h>
 
 #include "thread_comm.h"
+#include "calibration.h"
 
 BUILD_ASSERT(DT_NODE_HAS_COMPAT(DT_CHOSEN(zephyr_console), zephyr_cdc_acm_uart),
              "This application requires a USB CDC ACM console");
@@ -37,6 +38,9 @@ int main(void)
 
     int button_error = gpio_is_ready_dt(&calibration_button) ?
         gpio_pin_configure_dt(&calibration_button, GPIO_INPUT) : -ENODEV;
+    if (button_error == 0) {
+        calibration_start();
+    }
     int thread_error = thread_comm_init();
 
     for (;;) {
@@ -44,7 +48,7 @@ int main(void)
         bool terminal_open = device_is_ready(console) &&
             uart_line_ctrl_get(console, UART_LINE_CTRL_DTR, &dtr) == 0 && dtr;
 
-        err = gpio_pin_toggle_dt(&led);
+        err = calibration_heartbeat();
         if (terminal_open) {
             if (!terminal_was_open) {
                 printk("\nMoist Node: Zephyr %s\n", KERNEL_VERSION_STRING);
@@ -53,6 +57,7 @@ int main(void)
                 if (button_error < 0) {
                     printk("Calibration button configuration failed: %d\n", button_error);
                 }
+                calibration_report();
                 printk("SENSE=P0.02/AIN0; COMP VDD/2; 16 MHz (0.0625 us); discharge 10 ms; 10 raw samples/20 min\n");
                 printk("Thread child: _moisture._udp port 4242; waiting for OPEN\n");
                 if (thread_error != 0) {

@@ -38,3 +38,16 @@ bash scripts/linux/flash.sh --mount /mnt/uf2
 ```
 
 This path is a machine preference, not a required setup step.
+
+## Calibration button
+
+Connect a normally open switch between P1.11 and GND. With the probe dry in
+air, make two short taps (each at most 350 ms, gap at most 350 ms). Two
+150 ms flashes confirm dry calibration. In fully watered soil, hold for five
+seconds. Five fast flashes (80 ms each) confirm wet calibration. Release to re-arm.
+
+Each gesture samples ten times and saves the mean of valid charge times in
+Zephyr settings. Three fast flashes indicate failure; the last saved pair is
+retained. When both points exist, wet must exceed dry. Open the USB console
+to see both references in units of 0.0001 µs (-1 means unset).
+These references are local to the node pending collector protocol support.
