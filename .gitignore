@@ -8,6 +8,7 @@ __pycache__/
 *.pyc
 SESSION_NOTES.md
 AGENTS.md
+!/AGENTS.md
 /.venv-linux/
 /.workspace-linux.lock
 /artifacts/sensor-log-latest/

@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="920" viewBox="0 0 900 920" role="img" aria-labelledby="title desc"><title id="title">Moisture node firmware · C4 component view</title><desc id="desc">Network sampling and button calibration share a mutex-protected probe acquisition component. Calibration references persist in flash. Pending DATA is held in RAM.</desc><defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#476270"/></marker></defs><rect width="900" height="920" fill="white"/><g font-family="DejaVu Sans, sans-serif" fill="#193647">
+<text x="450" y="34" text-anchor="middle" font-size="26" font-weight="700">Moisture node firmware</text>
+<text x="450" y="59" text-anchor="middle" font-size="16" font-weight="400">C4 component diagram  /  nRF52840</text>
+<rect x="22" y="185" width="856" height="565" rx="10" stroke="#587581" stroke-dasharray="6 4" fill="#fafcfc"/>
+<text x="444" y="213" text-anchor="middle" font-size="14" font-weight="700">ZEPHYR FIRMWARE  /  C</text>
+<rect x="55" y="83" width="242" height="67" rx="7" fill="#eceff4" stroke="#587581"/>
+<text x="176.0" y="109" text-anchor="middle" font-size="18" font-weight="700">Pi collector</text>
+<text x="176.0" y="132" text-anchor="middle" font-size="14" font-weight="400">External UDP peer</text>
+<rect x="603" y="83" width="242" height="67" rx="7" fill="#eceff4" stroke="#587581"/>
+<text x="724.0" y="109" text-anchor="middle" font-size="18" font-weight="700">Calibration button</text>
+<text x="724.0" y="132" text-anchor="middle" font-size="14" font-weight="400">External GPIO input</text>
+<rect x="325" y="231" width="250" height="67" rx="7" fill="#e4f4ef" stroke="#587581"/>
+<text x="450.0" y="257" text-anchor="middle" font-size="18" font-weight="700">Application control</text>
+<text x="450.0" y="280" text-anchor="middle" font-size="14" font-weight="400">Boot and periodic polling</text>
+<rect x="52" y="363" width="268" height="67" rx="7" fill="#e4f4ef" stroke="#587581"/>
+<text x="186.0" y="389" text-anchor="middle" font-size="18" font-weight="700">Thread session manager</text>
+<text x="186.0" y="412" text-anchor="middle" font-size="14" font-weight="400">Holds pending DATA in RAM</text>
+<rect x="580" y="363" width="268" height="67" rx="7" fill="#e4f4ef" stroke="#587581"/>
+<text x="714.0" y="389" text-anchor="middle" font-size="18" font-weight="700">Calibration</text>
+<text x="714.0" y="412" text-anchor="middle" font-size="14" font-weight="400">Computes and caches references</text>
+<rect x="52" y="523" width="268" height="67" rx="7" fill="#e4f4ef" stroke="#587581"/>
+<text x="186.0" y="549" text-anchor="middle" font-size="18" font-weight="700">Sensor worker</text>
+<text x="186.0" y="572" text-anchor="middle" font-size="14" font-weight="400">Runs queued sampling requests</text>
+<rect x="580" y="523" width="268" height="67" rx="7" fill="#fff0d6" stroke="#587581"/>
+<text x="714.0" y="549" text-anchor="middle" font-size="18" font-weight="700">Reference storage</text>
+<text x="714.0" y="572" text-anchor="middle" font-size="14" font-weight="400">Zephyr settings / NVS flash</text>
+<rect x="286" y="655" width="328" height="67" rx="7" fill="#e4f4ef" stroke="#587581"/>
+<text x="450.0" y="681" text-anchor="middle" font-size="18" font-weight="700">Probe acquisition</text>
+<text x="450.0" y="704" text-anchor="middle" font-size="14" font-weight="400">One mutex guards each ten-sample batch</text>
+<rect x="325" y="813" width="250" height="67" rx="7" fill="#eceff4" stroke="#587581"/>
+<text x="450.0" y="839" text-anchor="middle" font-size="18" font-weight="700">Probe circuit</text>
+<text x="450.0" y="862" text-anchor="middle" font-size="14" font-weight="400">External charge / sense hardware</text>
+<path d="M125 150 V360" fill="none" stroke="#476270" stroke-width="1.7" marker-end="url(#arrow)"/>
+<text x="177" y="267" text-anchor="middle" font-size="14" font-weight="400">UDP session</text>
+<path d="M775 150 V360" fill="none" stroke="#476270" stroke-width="1.7" marker-end="url(#arrow)"/>
+<text x="810" y="267" text-anchor="middle" font-size="14" font-weight="400">Gesture</text>
+<path d="M355 298 V325 H250 V360" fill="none" stroke="#476270" stroke-width="1.7" marker-end="url(#arrow)"/>
+<text x="297" y="319" text-anchor="middle" font-size="14" font-weight="400">Polls</text>
+<path d="M545 298 V325 H650 V360" fill="none" stroke="#476270" stroke-width="1.7" marker-end="url(#arrow)"/>
+<text x="604" y="319" text-anchor="middle" font-size="14" font-weight="400">Starts</text>
+<path d="M320 391 H577" fill="none" stroke="#476270" stroke-width="1.7" marker-end="url(#arrow)"/>
+<text x="450" y="383" text-anchor="middle" font-size="14" font-weight="400">Reads cached limits</text>
+<path d="M108 430 V520" fill="none" stroke="#476270" stroke-width="1.7" marker-end="url(#arrow)"/>
+<text x="151" y="465" text-anchor="middle" font-size="14" font-weight="400">Request ↓</text>
+<path d="M262 523 V433" fill="none" stroke="#476270" stroke-width="1.7" marker-end="url(#arrow)"/>
+<text x="215" y="496" text-anchor="middle" font-size="14" font-weight="400">↑ Result + ID</text>
+<path d="M712 430 V520" fill="none" stroke="#476270" stroke-width="1.7" marker-end="url(#arrow)"/>
+<text x="754" y="482" text-anchor="middle" font-size="14" font-weight="400">Load / save</text>
+<path d="M185 590 V688 H283" fill="none" stroke="#476270" stroke-width="1.7" marker-end="url(#arrow)"/>
+<text x="238" y="674" text-anchor="middle" font-size="14" font-weight="400">Collect batch</text>
+<path d="M834 430 H860 V688 H617" fill="none" stroke="#476270" stroke-width="1.7" marker-end="url(#arrow)"/>
+<text x="740" y="674" text-anchor="middle" font-size="14" font-weight="400">Collect reference batch</text>
+<path d="M450 722 V810" fill="none" stroke="#476270" stroke-width="1.7" marker-end="url(#arrow)"/>
+<text x="552" y="783" text-anchor="middle" font-size="14" font-weight="400">Drive and time charge</text>
+<text x="450" y="900" text-anchor="middle" font-size="15" font-weight="400">Green: firmware component · Amber: persistent store · Gray: external · Arrow: interaction</text>
+</g></svg>
