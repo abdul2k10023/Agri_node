@@ -15,7 +15,7 @@ DATA_ACK session=123 seq=1
 
 The node echoes the request, assigns a nonzero 32-bit session ID, and starts the sequence at 1 for the first batch. Valid samples are decimal microseconds in 0.0625 µs increments through 10,000 µs, emitted with four fractional digits. There are ten entries in acquisition order. A failed sample is `-1` and an acquisition error produces a negative status. Zero status means all samples succeeded.
 
-OPEN_ACK includes both calibration fields only for a valid cached pair, in units of 0.0001 µs, with 0 ≤ dry < wet ≤ 100,000,000. Otherwise it ends at the node ID. Recalibration is announced on the next OPEN, including a repeated OPEN. DATA continues to contain raw times.
+OPEN_ACK includes both calibration fields only for a valid cached pair, in units of 0.0001 µs, with 0 ≤ dry < wet ≤ 100,000,000. Otherwise it ends at the node ID. Every successful save schedules CAL node=<node> session=<session> seq=<revision> changed=<dry|wet> dry_1e4_us=<dry> wet_1e4_us=<wet>. The unchanged endpoint may be -1. The node retries the latest snapshot until CAL_ACK session=<session> seq=<revision>, backing off from 5 to 60 seconds. DATA continues to contain raw times.
 
 ## Ownership and deadlines
 

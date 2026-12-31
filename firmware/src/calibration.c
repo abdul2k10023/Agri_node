@@ -19,6 +19,19 @@ struct references { int32_t dry, wet; };
 /* OPEN is handled under the OpenThread mutex. Keep flash access outside it. */
 static struct references saved = {-1, -1};
 static struct k_spinlock saved_lock;
+static uint32_t revision;
+static bool changed_wet;
+
+uint32_t calibration_update(int32_t *dry, int32_t *wet, bool *wet_changed)
+{
+    k_spinlock_key_t key = k_spin_lock(&saved_lock);
+    *dry = saved.dry;
+    *wet = saved.wet;
+    *wet_changed = changed_wet;
+    uint32_t seq = revision;
+    k_spin_unlock(&saved_lock, key);
+    return seq;
+}
 
 static void cache_limits(struct references ref)
 {
@@ -105,7 +118,11 @@ static int capture(bool wet)
     }
     err = settings_save_one(STORE_KEY, &ref, sizeof(ref));
     if (err == 0) {
-        cache_limits(ref);
+        k_spinlock_key_t key = k_spin_lock(&saved_lock);
+        saved = ref;
+        changed_wet = wet;
+        revision++;
+        k_spin_unlock(&saved_lock, key);
     }
     return err;
 }

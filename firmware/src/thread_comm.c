@@ -64,6 +64,9 @@ static uint32_t session_id;
 static uint32_t sequence;
 static int64_t last_contact;
 static int64_t next_sample;
+static uint32_t cal_sent, cal_acked;
+static int64_t cal_retry;
+static unsigned cal_delay;
 static bool sampling;
 static bool pending;
 static char pending_payload[PAYLOAD_SIZE];
@@ -190,6 +193,7 @@ static void handle_message(const struct received_message *received, int64_t now)
             peer = received->peer;
             request_id = request;
             sequence = 0;
+            cal_retry = 0;
             pending = false;
             next_sample = now;
             active = true;
@@ -216,6 +220,14 @@ static void handle_message(const struct received_message *received, int64_t now)
         return;
     }
 
+    cursor = received->text;
+    if (active && same_peer(&received->peer) &&
+        read_number(&cursor, "CAL_ACK session=", &session) &&
+        read_number(&cursor, " seq=", &ack_sequence) && *cursor == '\0' &&
+        session == session_id && ack_sequence == cal_sent) {
+        cal_acked = ack_sequence;
+        return;
+    }
     cursor = received->text;
     if (active && same_peer(&received->peer) &&
         read_number(&cursor, "DATA_ACK session=", &session) &&
@@ -284,6 +296,21 @@ void thread_comm_poll(bool terminal_open)
     while (k_msgq_get(&receive_queue, &received, K_NO_WAIT) == 0) {
         if (attached) {
             handle_message(&received, now);
+        }
+    }
+    if (active) {
+        int32_t dry, wet;
+        bool wet_changed;
+        uint32_t rev = calibration_update(&dry, &wet, &wet_changed);
+        if (rev != cal_acked && (rev != cal_sent || now >= cal_retry)) {
+            char msg[PAYLOAD_SIZE];
+            snprintk(msg, sizeof(msg), "CAL node=%s session=%" PRIu32 " seq=%" PRIu32
+                     " changed=%s dry_1e4_us=%d wet_1e4_us=%d", node_id, session_id,
+                     rev, wet_changed ? "wet" : "dry", dry, wet);
+            (void)send_text(&peer, msg);
+            cal_delay = rev != cal_sent ? 5000U : MIN(cal_delay * 2U, 60000U);
+            cal_sent = rev;
+            cal_retry = now + cal_delay;
         }
     }
     openthread_mutex_unlock();

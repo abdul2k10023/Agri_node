@@ -13,6 +13,6 @@
 
 **Current network path.** OPEN starts the session. The manager queues its session ID. The worker collects a batch and returns the raw ticks, acquisition status, and session ID. The manager sends DATA and holds the payload for retry until acknowledged or discarded.
 
-**Current calibration path.** A button gesture requests the same acquisition circuit. Calibration averages valid samples and saves the reference. The manager reads the cached pair when composing OPEN_ACK.
+**Current calibration path.** A button gesture requests the same acquisition circuit. Calibration averages valid samples and saves the reference. The manager sends CAL after each successful save, retries until CAL_ACK, and includes a complete cached pair in OPEN_ACK.
 
 See [architecture](architecture.md) for hardware pins and queue ownership and [protocol](protocol.md) for packet examples and deadlines.
