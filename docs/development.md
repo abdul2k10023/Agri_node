@@ -16,7 +16,7 @@ The installers need network access and disk space for downloaded tools and sourc
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1 -RepairDependency cmsis-dsp
 ```
 
-**Repair discards local changes in the named downloaded dependency.** Substitute the west project named by the failure. For past hardware or SRP failures, start with the [compact debugging timeline](../debugging_compact.md) and follow up in the [full log](../debugging.md).
+**Repair discards local changes in the named downloaded dependency.** Substitute the west project named by the failure. For past hardware and Thread investigations, see the [build journal](../debugging.md).
 
 ## Flash and monitor
 

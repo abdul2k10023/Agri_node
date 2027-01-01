@@ -12,4 +12,4 @@
 
 Measurement runs outside the OpenThread mutex. The radio worker returns the acquisition status and raw samples through a queue. Calibration uses the same sampling function directly and writes settings outside packet handling.
 
-OpenThread uses RAM settings and configured lab network parameters. Calibration uses persistent Zephyr settings backed by NVS. A reboot therefore loses the application session and pending DATA while allowing the reference pair to be reloaded. For earlier SRP registration and heap investigations, see the [debugging timeline](../debugging_compact.md).
+OpenThread uses RAM settings and configured lab network parameters. Calibration uses persistent Zephyr settings backed by NVS. A reboot therefore loses the application session and pending DATA while allowing the reference pair to be reloaded. For the SRP heap investigation, see the [Thread chapter](../journey/02-thread-network.md).
