@@ -1,3 +1,10 @@
 {
-    "idf.currentSetup": "C:\\Users\\engra\\esp\\v5.1.6\\esp-idf"
+    "git.autoRepositoryDetection": "subFolders",
+    "git.repositoryScanIgnoredFolders": [
+        "node_modules",
+        "deps",
+        ".venv",
+        ".tools",
+        "build"
+    ]
 }
